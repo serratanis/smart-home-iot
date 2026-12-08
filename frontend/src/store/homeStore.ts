@@ -40,6 +40,8 @@ interface HomeStore {
   addAutomation: (rule: AutomationRule) => void;
   removeAutomation: (id: string) => void;
   setDeviceMode: (id: string, mode: OperatingMode) => void;
+  addScene: (scene: Scene) => void;
+  removeScene: (id: string) => void;
   addActivity: (
     title: string,
     description: string,
@@ -167,7 +169,17 @@ export const useHomeStore = create<HomeStore>((set, get) => ({
       }
     }));
   },
+addScene: (scene) => {
+  set(state => ({
+    scenes: [...state.scenes, scene]
+  }));
+},
 
+removeScene: (id) => {
+  set(state => ({
+    scenes: state.scenes.filter(scene => scene.id !== id)
+  }));
+},
   activateScene: (id) => {
     const scene = get().scenes.find(s => s.id === id);
 
