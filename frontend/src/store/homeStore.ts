@@ -9,7 +9,8 @@ import type {
   EventSeverity,
   AutomationRule,
   Scene,
-  ConnectionStatus
+  ConnectionStatus,
+  OperatingMode
 } from '../types';
 
 import {
@@ -38,6 +39,7 @@ interface HomeStore {
   toggleAutomation: (id: string) => void;
   addAutomation: (rule: AutomationRule) => void;
   removeAutomation: (id: string) => void;
+  setDeviceMode: (id: string, mode: OperatingMode) => void;
   addActivity: (
     title: string,
     description: string,
@@ -61,6 +63,32 @@ export const useHomeStore = create<HomeStore>((set, get) => ({
     latency: null,
     firmwareVersion: '0.1.0',
     lastSeen: null
+  },
+
+  setDeviceMode: (id, mode) => {
+    const device = get().devices.find(d => d.id === id);
+
+    if (!device || device.mode === mode) return;
+
+    set(state => ({
+      devices: state.devices.map(d =>
+        d.id === id
+          ? {
+              ...d,
+              mode,
+              lastUpdated: new Date().toISOString()
+            }
+          : d
+      )
+    }));
+
+    get().addActivity(
+      'Cihaz çalışma modu değiştirildi',
+      `${device.name}: ${
+        mode === 'automatic' ? 'Otomatik' : 'Manuel'
+      }`,
+      'info'
+    );
   },
 
   toggleDevice: (id) => {
