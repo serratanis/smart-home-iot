@@ -1,4 +1,4 @@
-
+import FloorPlan from './pages/FloorPlan';
 import { useEffect } from 'react';
 import {
   BrowserRouter,
@@ -38,8 +38,7 @@ export default function App() {
         <Route element={<MainLayout />}>
           <Route index element={<Dashboard />} />
 
-          <Route path="floor-plan" element={<ComingSoon title="Kat Planı" />} />
-          <Route path="devices" element={<ComingSoon title="Cihazlar" />} />
+          <Route path="floor-plan" element={<FloorPlan />} />          <Route path="devices" element={<ComingSoon title="Cihazlar" />} />
           <Route path="lighting" element={<ComingSoon title="Aydınlatma" />} />
           <Route path="climate" element={<ComingSoon title="İklim Kontrolü" />} />
           <Route path="security" element={<ComingSoon title="Güvenlik" />} />

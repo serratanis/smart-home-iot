@@ -1,0 +1,361 @@
+
+.floorplan-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.floorplan-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.floor-stat {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.floor-stat small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.floor-stat strong {
+  display: block;
+  font-size: 21px;
+  letter-spacing: -.5px;
+}
+
+.floorplan-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 20px;
+}
+
+.floorplan-main {
+  min-width: 0;
+}
+
+.floorplan-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.floorplan-toolbar h2 {
+  font-size: 19px;
+}
+
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #101827;
+  border: 1px solid var(--border);
+  padding: 5px;
+  border-radius: 10px;
+}
+
+.zoom-controls button {
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.zoom-controls button:hover {
+  background: var(--surface-hover);
+  color: #fff;
+}
+
+.zoom-controls span {
+  min-width: 42px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.floorplan-canvas {
+  width: 100%;
+  max-height: 760px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #0e1626;
+}
+
+.floorplan-zoom {
+  min-width: 0;
+  transition: width 220ms ease;
+}
+
+.home-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.interactive-room,
+.svg-device {
+  cursor: pointer;
+  outline: none;
+}
+
+.room-background {
+  transition: fill 250ms ease,
+              stroke 180ms ease;
+}
+
+.interactive-room:hover .room-background {
+  stroke: #a5b4fc;
+  stroke-width: 4px;
+}
+
+.interactive-room:focus-visible .room-background {
+  stroke: #c7d2fe;
+  stroke-width: 5px;
+}
+
+.svg-device:hover {
+  filter: brightness(1.3);
+}
+
+.svg-device:focus-visible {
+  filter: brightness(1.5);
+}
+
+.fan-spinning {
+  transform-origin: 0px 0px;
+  animation: fan-spin 1s linear infinite;
+}
+
+@keyframes fan-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.entry-door {
+  transform-origin: 0px 0px;
+  transition: transform 650ms ease,
+              fill 300ms ease;
+}
+
+.entry-door.door-open {
+  transform: rotate(-90deg);
+}
+
+.sensor-alert {
+  animation: sensor-pulse 1s ease-in-out infinite;
+}
+
+@keyframes sensor-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: .3;
+  }
+}
+
+.floorplan-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+  padding-top: 22px;
+}
+
+.floorplan-legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.floorplan-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.floorplan-details {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  min-width: 0;
+}
+
+.floorplan-details h2 {
+  font-size: 17px;
+}
+
+.floorplan-details .room-title {
+  margin-top: 12px;
+  font-size: 25px;
+  letter-spacing: -.7px;
+}
+
+.room-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 22px 0;
+}
+
+.room-chip {
+  padding: 7px 10px;
+  font-size: 11px;
+  color: var(--muted);
+  background: #192337;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.room-chip:hover {
+  border-color: var(--primary);
+}
+
+.room-chip.selected {
+  background: #30335b;
+  border-color: #6366f1;
+  color: #c7d2fe;
+}
+
+.floor-subtitle {
+  margin: 20px 0 13px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.floor-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 17px;
+}
+
+.floor-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: #192337;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 13px;
+  font-size: 12px;
+}
+
+.floor-actions button:first-child {
+  color: #facc15;
+  background: #302c21;
+  border-color: #66562c;
+}
+
+.floor-actions button:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.floor-sensors {
+  margin-top: 18px;
+}
+
+.floor-sensors .sensor-row:last-child {
+  margin-bottom: 0;
+}
+
+.floorplan-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #224738;
+  border-radius: 12px;
+  background: #132b28;
+  color: #83bbaa;
+  padding: 15px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.floorplan-info svg {
+  flex-shrink: 0;
+  color: #34d399;
+}
+
+@media (max-width: 1300px) {
+  .floorplan-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .floorplan-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1000px) {
+  .floorplan-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .floorplan-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .floorplan-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .floor-stat {
+    padding: 13px;
+    gap: 9px;
+  }
+
+  .floor-stat strong {
+    font-size: 16px;
+  }
+
+  .floor-stat small {
+    font-size: 10px;
+  }
+
+  .floorplan-legend {
+    justify-content: flex-start;
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fan-spinning,
+  .sensor-alert {
+    animation: none;
+  }
+
+  .entry-door,
+  .floorplan-zoom {
+    transition: none;
+  }
+}
