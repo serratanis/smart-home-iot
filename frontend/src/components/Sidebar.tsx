@@ -1,3 +1,4 @@
+import { useHomeStore } from '../store/homeStore';
 
 import { NavLink } from 'react-router-dom';
 import {
@@ -31,6 +32,8 @@ const navigation = [
 ];
 
 export default function Sidebar() {
+ const simulation=useHomeStore(s=>s.settings.simulationMode);
+ const connected=useHomeStore(s=>s.connection.connected);
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -66,12 +69,12 @@ export default function Sidebar() {
         <div className="connection-card">
           <Radio size={20} />
           <div>
-            <strong>Simülasyon Modu</strong>
+            <strong>{simulation?"Simülasyon Modu":connected?"ESP32 Bağlı":"ESP32 Bekleniyor"}</strong>
             <small>ESP32 geliştirme ortamı</small>
           </div>
         </div>
 
-        <p>SmartHome IoT · v0.1.0</p>
+        <p>SmartHome IoT · v2.1.0</p>
       </div>
     </aside>
   );

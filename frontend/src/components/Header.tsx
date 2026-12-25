@@ -1,9 +1,11 @@
+import { useNavigate } from 'react-router-dom';
 
 import { useEffect, useState } from 'react';
 import { Bell, WifiOff, Clock } from 'lucide-react';
 import { useHomeStore } from '../store/homeStore';
 
 export default function Header() {
+ const navigate=useNavigate();
   const [time, setTime] = useState(new Date());
   const connected = useHomeStore(s => s.connection.connected);
   const simulationMode = useHomeStore(s => s.settings.simulationMode);
@@ -48,13 +50,13 @@ export default function Header() {
               : 'Bağlantı yok'}
         </div>
 
-        {!connected && <WifiOff size={19} />}
+        {!simulationMode && !connected && <WifiOff size={19} />}
 
         <button
           className="icon-button"
           aria-label="Bildirimler"
-          disabled
-          title="Bildirim merkezi geliştirilecek"
+          onClick={()=>navigate("/activity")}
+          title="Olay geçmişini aç"
         >
           <Bell size={21} />
         </button>

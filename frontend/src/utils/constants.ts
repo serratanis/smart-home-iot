@@ -11,7 +11,7 @@ export const ROOMS: Room[] = [
   {
     id: 'living-room',
     name: 'Salon',
-    description: 'Aydınlatma ve iklim kontrolü',
+    description: 'DHT11, LDR, OLED ve dokunmatik ışık kontrolü',
     icon: 'sofa'
   },
   {
@@ -23,38 +23,38 @@ export const ROOMS: Room[] = [
   {
     id: 'bedroom',
     name: 'Yatak Odası',
-    description: 'Akıllı aydınlatma',
+    description: 'LDR, ses sensörü ve motorlu perde',
     icon: 'bed-double'
   },
   {
     id: 'bathroom',
     name: 'Banyo',
-    description: 'Hareket kontrollü aydınlatma',
+    description: 'Bu sürümde fiziksel sensör bağlanmadı',
     icon: 'bath'
   },
   {
     id: 'hallway',
     name: 'Koridor',
-    description: 'Koridor aydınlatması',
+    description: 'PIR hareket takibi',
     icon: 'lamp'
   },
   {
     id: 'entrance',
     name: 'Giriş',
-    description: 'Otomatik kapı kontrolü',
+    description: 'SG90 kapı, HC-SR04 mesafe ve MPU6050 sarsıntı',
     icon: 'door-open'
   },
   {
     id: 'garden',
     name: 'Bahçe',
-    description: 'Otomatik gece aydınlatması',
+    description: 'LDR ve BMP280 dış ortam ölçümü',
     icon: 'trees'
   },
   {
-    id: 'outdoor',
-    name: 'Dış Alan',
-    description: 'Dış ortam aydınlatması',
-    icon: 'sun'
+    id: 'dining-room',
+    name: 'Yemek Odası',
+    description: 'Bu sürümde fiziksel aydınlatma bağlı değil',
+    icon: 'utensils'
   }
 ];
 
@@ -65,8 +65,9 @@ export const INITIAL_DEVICES: Device[] = [
     room: room.id,
     type: 'light',
     isOn: false,
-    online: true,
-    mode: 'manual',
+    online: false,
+    virtual: index !== 0,
+    mode: index === 6 ? 'automatic' : 'manual',
     lastUpdated: new Date().toISOString()
   })),
   {
@@ -75,7 +76,7 @@ export const INITIAL_DEVICES: Device[] = [
     room: 'kitchen',
     type: 'fan',
     isOn: false,
-    online: true,
+    online: false,
     mode: 'automatic',
     lastUpdated: new Date().toISOString()
   },
@@ -85,27 +86,33 @@ export const INITIAL_DEVICES: Device[] = [
     room: 'entrance',
     type: 'door',
     isOn: false,
-    online: true,
+    online: false,
     mode: 'manual',
     lastUpdated: new Date().toISOString()
+  },
+  {
+    id: 'curtain-1', name: 'Otomatik Perde', room: 'bedroom', type: 'curtain',
+    isOn: false, online: false, mode: 'automatic', lastUpdated: new Date().toISOString()
   },
   {
     id: 'alarm-1',
     name: 'Güvenlik Alarmı',
     room: 'entrance',
     type: 'alarm',
+    virtual: true,
     isOn: false,
-    online: true,
+    online: false,
     mode: 'automatic',
     lastUpdated: new Date().toISOString()
   }
 ];
 
 export const INITIAL_SENSORS: SensorData = {
-  temperature: 24.5,
-  humidity: 48,
-  lightLevel: 65,
-  gasLevel: 12,
+  temperature: NaN,
+  humidity: NaN,
+  lightLevel: NaN,
+  gasLevel: NaN,
+  source: null,
   motionDetected: false,
   gasDetected: false,
   timestamp: new Date().toISOString()

@@ -1,3 +1,4 @@
+import { numberText } from '../utils/format';
 
 import {
   Thermometer,
@@ -6,6 +7,7 @@ import {
   ShieldCheck,
   Fan,
   DoorOpen,
+  Move,
   Activity,
   Zap,
   Sun,
@@ -54,21 +56,21 @@ export default function Dashboard() {
   const metrics = [
     {
       name: 'Sıcaklık',
-      value: `${sensors.temperature.toFixed(1)}°C`,
+      value: `${numberText(sensors.temperature,"°C",1)}`,
       description: 'Ortam sıcaklığı',
       icon: Thermometer,
       color: 'orange'
     },
     {
       name: 'Nem Oranı',
-      value: `${sensors.humidity}%`,
+      value: `${numberText(sensors.humidity,"%")}`,
       description: 'Ortam nem seviyesi',
       icon: Droplets,
       color: 'blue'
     },
     {
       name: 'Aydınlatma',
-      value: `${activeLights}/${lights.length}`,
+      value: `${activeLights}/${lights.filter(d=>d.online).length}`,
       description: 'Aktif aydınlatmalar',
       icon: Lightbulb,
       color: 'yellow'
@@ -158,6 +160,7 @@ export default function Dashboard() {
               <button
                 key={light.id}
                 className={`device-card ${light.isOn ? 'device-on' : ''}`}
+                disabled={!light.online || light.pending}
                 onClick={() => toggleDevice(light.id)}
                 aria-pressed={light.isOn}
               >
@@ -172,7 +175,7 @@ export default function Dashboard() {
                 <strong>{light.name}</strong>
 
                 <small>
-                  {light.isOn ? 'Açık' : 'Kapalı'}
+                  {light.virtual ? (settings.simulationMode ? 'Sanal · ' : 'Bağlı değil') : ''}{light.online ? (light.isOn ? 'Açık' : 'Kapalı') : light.virtual ? '' : 'Bağlı değil'}
                 </small>
               </button>
             ))}
@@ -188,14 +191,14 @@ export default function Dashboard() {
             <div className="sensor-row">
               <Sun size={21} />
               <span>Işık seviyesi</span>
-              <strong>{sensors.lightLevel}%</strong>
+              <strong>{numberText(sensors.lightLevel,"%")}</strong>
             </div>
 
             <div className="sensor-row">
               <Wind size={21} />
               <span>Gaz sensörü</span>
               <strong className={sensors.gasDetected ? 'danger' : 'positive'}>
-                {sensors.gasDetected ? 'UYARI' : 'Normal'}
+                {!sensors.gasReady ? 'Veri yok' : sensors.gasDetected ? 'UYARI' : 'Normal'}
               </strong>
             </div>
 
@@ -203,9 +206,15 @@ export default function Dashboard() {
               <Activity size={21} />
               <span>Hareket sensörü</span>
               <strong>
-                {sensors.motionDetected ? 'Algılandı' : 'Hareket yok'}
+                {!sensors.motionReady ? 'Veri yok' : sensors.motionDetected ? 'Algılandı' : 'Hareket yok'}
               </strong>
             </div>
+            <div className="sensor-row"><Sun size={21}/><span>Bahçe LDR</span><strong>{numberText(sensors.gardenLight,'%')}</strong></div>
+            <div className="sensor-row"><Sun size={21}/><span>Yatak odası LDR</span><strong>{numberText(sensors.bedroomLight,'%')}</strong></div>
+            <div className="sensor-row"><Thermometer size={21}/><span>Dış sıcaklık</span><strong>{numberText(sensors.outdoorTemperature,'°C',1)}</strong></div>
+            <div className="sensor-row"><Wind size={21}/><span>Atmosfer basıncı</span><strong>{numberText(sensors.pressure,' hPa',1)}</strong></div>
+            <div className="sensor-row"><Activity size={21}/><span>Giriş mesafesi</span><strong>{numberText(sensors.distance,' cm',1)}</strong></div>
+            <div className="sensor-row"><Activity size={21}/><span>Ses / sarsıntı</span><strong>{sensors.sound==null||sensors.vibration==null?'—':sensors.sound||sensors.vibration?'Algılandı':'Yok'}</strong></div>
           </div>
 
           <div className="section-heading">
@@ -217,17 +226,18 @@ export default function Dashboard() {
               ? Fan
               : device.type === 'door'
                 ? DoorOpen
-                : AlertTriangle;
+                : device.type === 'curtain' ? Move : AlertTriangle;
 
             return (
               <button
                 key={device.id}
                 className="control-row"
+                disabled={!device.online || device.pending}
                 onClick={() => toggleDevice(device.id)}
                 aria-pressed={device.isOn}
               >
                 <Icon size={21} />
-                <span>{device.name}</span>
+                <span>{device.name}{!device.online && <small className="muted" style={{display:"block"}}>{device.virtual?"Sanal / yazılım alarmı":"Bağlı değil"}</small>}</span>
 
                 <div className={`toggle ${device.isOn ? 'on' : ''}`}>
                   <span />
@@ -243,11 +253,11 @@ export default function Dashboard() {
           <div>
             <h2>Sıcaklık Geçmişi</h2>
             <p className="muted">
-              Canlı simülasyon verileri
+              {settings.simulationMode ? "Canlı simülasyon verileri" : "ESP32 ölçüm geçmişi"}
             </p>
           </div>
 
-          <span className="positive">● CANLI</span>
+          <span className="positive">{sensors.source?"● CANLI":"Veri bekleniyor"}</span>
         </div>
 
         <ResponsiveContainer width="100%" height={260}>
@@ -266,7 +276,7 @@ export default function Dashboard() {
             />
 
             <XAxis dataKey="time" stroke="#8491a7" />
-            <YAxis stroke="#8491a7" domain={[18, 36]} />
+            <YAxis stroke="#8491a7" domain={["auto", "auto"]} />
 
             <Tooltip
               contentStyle={{

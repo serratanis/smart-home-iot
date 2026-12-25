@@ -668,3 +668,30 @@ h1, h2, p {
     grid-template-columns: 1fr;
   }
 }
+
+/* Önceki palet ve masaüstü arayüzü korunur; iPhone'da tam menü. */
+.access-screen{min-height:100dvh;display:grid;place-items:center;padding:20px;background:linear-gradient(125deg,#0b1120,#25234b)}
+.access-form{width:min(100%,430px);display:grid;gap:16px;padding:28px}
+.access-icon{width:48px;height:48px;font-weight:800;color:white}
+.access-form label{font-size:13px}
+.access-form input{padding:14px;color:inherit;background:var(--background);border:1px solid var(--border);border-radius:10px}
+@media(max-width:760px){
+ .sidebar{position:sticky;top:0;z-index:30;width:100%;height:auto;padding:8px 10px;overflow:visible;border-right:0;border-bottom:1px solid var(--border)}
+ .app-layout{display:flex;flex-direction:column}
+ .sidebar .brand{display:none}
+ .sidebar .navigation{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:4px;align-items:center}
+ .sidebar .nav-item{flex:0 0 auto;flex-direction:column;gap:5px;padding:9px 10px;font-size:10px;min-width:58px;white-space:nowrap}
+ .sidebar .nav-item span{display:block}
+ .main-wrapper{margin-left:0;width:100%}
+ .main-content{padding:13px 12px 30px}
+ .header{min-height:65px;gap:8px;padding:12px}
+ .header-date{font-size:11px}.status-pill{font-size:11px;white-space:nowrap;padding:7px 10px}
+ .dashboard,.module-page,.floorplan-page{gap:14px}
+ .welcome-section h1{font-size:25px}
+ .module-metrics,.floorplan-summary,.metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .module-columns,.module-columns.equal,.analysis-grid,.scene-gallery{grid-template-columns:1fr!important}
+ .device-table-wrapper{overflow-x:auto}
+ .section-heading{flex-wrap:wrap}
+ .scene-device-list{overflow-wrap:anywhere}
+ .floorplan-toolbar{flex-wrap:wrap}
+}

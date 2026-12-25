@@ -1,3 +1,4 @@
+import { numberText } from '../utils/format';
 
 import {
   ShieldCheck, ShieldOff, Siren,
@@ -29,7 +30,7 @@ export default function Security() {
 
   const gasDanger =
     sensors.gasDetected ||
-    sensors.gasLevel >= settings.gasThreshold;
+    (settings.simulationMode && sensors.gasLevel >= settings.gasThreshold);
 
   const securityEvents = activities.filter(
     event =>
@@ -95,7 +96,7 @@ export default function Security() {
                 : 'Güvenlik Sistemi Kapalı'}
           </h2>
 
-          <p>Simülasyon ortamı güvenlik durumu</p>
+          <p>{settings.simulationMode?"Simülasyon ortamı güvenlik durumu":sensors.source?"ESP32 sensörleri · yazılım uyarısı":"ESP32 verisi bekleniyor"}</p>
         </div>
 
         <button className="module-button" onClick={toggleSecurity}>
@@ -107,24 +108,24 @@ export default function Security() {
         {[
           {
             name: 'Gaz Sensörü',
-            value: gasDanger ? 'UYARI' : 'Normal',
+            value: !sensors.gasReady ? 'Veri yok' : gasDanger ? 'UYARI' : 'Normal',
             icon: Wind,
             alert: gasDanger
           },
           {
             name: 'Hareket Sensörü',
-            value: sensors.motionDetected ? 'Algılandı' : 'Hareket yok',
+            value: !sensors.motionReady?'Veri yok':sensors.motionDetected?'Algılandı':'Hareket yok',
             icon: ScanLine,
             alert: sensors.motionDetected
           },
           {
             name: 'Giriş Kapısı',
-            value: door?.isOn ? 'Açık' : 'Kapalı',
+            value: !door?.online?'Bağlı değil':door.isOn?'Aç komutu':'Kapat komutu',
             icon: DoorOpen,
             alert: door?.isOn
           },
           {
-            name: 'Alarm',
+            name: 'Yazılım Alarmı',
             value: alarm?.isOn ? 'Aktif' : 'Beklemede',
             icon: Siren,
             alert: alarm?.isOn
@@ -140,12 +141,19 @@ export default function Security() {
         ))}
       </div>
 
+      <section className="panel"><h2>Giriş ve ortam algılama</h2>
+        <div className="sensor-row"><ScanLine size={20}/><span>HC-SR04 mesafe</span><strong>{numberText(sensors.distance,' cm',1)}</strong></div>
+        <div className="sensor-row"><Activity size={20}/><span>MPU6050 sarsıntı</span><strong>{sensors.vibration==null?'—':sensors.vibration?'Algılandı':'Yok'}</strong></div>
+        <div className="sensor-row"><Activity size={20}/><span>Ses algılama</span><strong>{sensors.sound==null?'—':sensors.sound?'Algılandı':'Yok'}</strong></div>
+        <div className="sensor-row"><Activity size={20}/><span>Dokunmatik</span><strong>{sensors.touch==null?'—':sensors.touch?'Algılandı':'Yok'}</strong></div>
+      </section>
       <div className="module-columns equal">
         <section className="panel">
           <h2>Güvenlik Kontrolleri</h2>
 
           <button
             className="control-row module-control"
+            disabled={!door?.online || door.pending}
             onClick={() => toggleDevice('door-1')}
           >
             <DoorOpen />
@@ -157,13 +165,14 @@ export default function Security() {
 
           <button
             className="control-row"
+            disabled={!settings.simulationMode}
             onClick={() => {
               setDeviceMode('alarm-1', 'manual');
               toggleDevice('alarm-1');
             }}
           >
             <Siren />
-            <span>Manuel Alarm Testi</span>
+            <span>Sanal Alarm Testi</span>
             <div className={`toggle ${alarm?.isOn ? 'on' : ''}`}>
               <span />
             </div>
@@ -171,6 +180,7 @@ export default function Security() {
 
           <button
             className="module-button secondary"
+            disabled={!settings.simulationMode}
             onClick={() => {
               setDeviceMode('alarm-1', 'automatic');
               evaluateAutomations();
@@ -185,6 +195,7 @@ export default function Security() {
               type="range"
               min={20}
               max={90}
+              disabled={!settings.simulationMode}
               value={settings.gasThreshold}
               onChange={e => {
                 updateSettings({

@@ -1,3 +1,4 @@
+import { uid } from '../utils/format';
 
 import { useState } from 'react';
 
@@ -17,7 +18,8 @@ const sensorLabels = {
   humidity: 'Nem (%)',
   lightLevel: 'Işık Seviyesi (%)',
   gasLevel: 'Sanal Gaz Seviyesi (%)',
-  motionDetected: 'Hareket (0 veya 1)'
+  motionDetected: 'Hareket (0 veya 1)',
+  gardenLight: 'Bahçe LDR (%)', bedroomLight: 'Yatak odası LDR (%)', outdoorTemperature: 'Dış sıcaklık (°C)', pressure: 'Basınç (hPa)', distance: 'Mesafe (cm)', sound: 'Ses (0/1)', touch: 'Dokunma (0/1)', vibration: 'Sarsıntı (0/1)'
 };
 
 const operatorLabels = {
@@ -35,7 +37,7 @@ export default function Automation() {
   } = useHomeStore();
 
   const availableDevices = devices.filter(
-    d => d.type === 'light' && d.id !== 'light-7'
+    d => ['light','fan','curtain'].includes(d.type) && (settings.simulationMode || !d.virtual)
   );
 
   const [name, setName] = useState('');
@@ -54,7 +56,7 @@ export default function Automation() {
   function createRule(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!name.trim() || !Number.isFinite(threshold)) return;
+    if (!name.trim() || !Number.isFinite(threshold) || !availableDevices.some(d=>d.id===deviceId)) return;
 
     if (
       sensor === 'motionDetected' &&
@@ -62,7 +64,7 @@ export default function Automation() {
     ) return;
 
     const rule: AutomationRule = {
-      id: crypto.randomUUID(),
+      id: uid(),
       name: name.trim(),
       description: 'Kullanıcı tanımlı otomasyon',
       enabled: true,
@@ -280,9 +282,9 @@ export default function Automation() {
         <h2>Yerleşik Otomasyonlar</h2>
 
         {[
-          'Bahçe aydınlatması — LDR kontrolü',
-          'Havalandırma — Sıcaklık ve histerezis kontrolü',
-          'Güvenlik alarmı — Gaz ve hareket simülasyonu'
+          'Salon aydınlatması — LDR kontrolü',
+          'Havalandırma — Gaz uyarısı, sıcaklık ve histerezis',
+          'Otomatik perde — Yatak odası LDR'
         ].map(label => (
           <div className="sensor-row module-control" key={label}>
             <Zap size={19} />
@@ -291,7 +293,7 @@ export default function Automation() {
         ))}
 
         <p className="muted">
-          Kullanıcı kuralları otomatik moddaki uygun aydınlatmaları
+          Kullanıcı kuralları otomatik moddaki uygun aydınlatma, fan ve perde çıkışlarını
           yönetir. Aynı cihaz için ilk eşleşen etkin kural uygulanır.
           Koşul sona erdiğinde ters işlem için ayrı kural gerekir.
         </p>

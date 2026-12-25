@@ -1,6 +1,7 @@
 
 import {
   useEffect,
+  useState,
   lazy,
   Suspense
 } from 'react';
@@ -18,7 +19,7 @@ import { useHomeStore } from './store/homeStore';
 
 import {
   startBackend,
-  stopBackend
+  stopBackend, getAccessKey, setAccessKey, request
 } from './services/backend';
 
 import './styles/modules.css';
@@ -67,7 +68,7 @@ const Settings = lazy(
   () => import('./pages/Settings')
 );
 
-export default function App() {
+function OriginalApplication() {
   const theme = useHomeStore(
     state => state.settings.theme
   );
@@ -161,4 +162,28 @@ export default function App() {
       </Suspense>
     </BrowserRouter>
   );
+}
+
+export default function App() {
+  const [ready, setReady] = useState(false);
+  const [key, setKey] = useState(getAccessKey());
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  async function login(value:string) {
+    setLoading(true); setAccessKey(value.trim());
+    try { await request('status'); setReady(true); setError(''); }
+    catch(e) { setError(e instanceof Error ? e.message : 'Bağlantı kurulamadı.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { if(getAccessKey()) void login(getAccessKey()); }, []);
+  if(ready) return <OriginalApplication />;
+  return <main className="access-screen"><form className="panel access-form" onSubmit={e=>{e.preventDefault();void login(key);}}>
+    <div className="brand-icon access-icon">SH</div>
+    <h1>SmartHome IoT</h1>
+    <p className="muted">Kontrol merkezinin Terminal ekranındaki erişim kodunu gir.</p>
+    <label htmlFor="access-key">Erişim kodu</label>
+    <input id="access-key" type="password" required value={key} onChange={e=>setKey(e.target.value)} autoComplete="current-password" />
+    <button className="module-button" type="submit" disabled={loading}>{loading?'Bağlanıyor…':'Bağlan'}</button>
+    {error && <p className="danger" role="alert">{error}</p>}
+  </form></main>;
 }

@@ -3,7 +3,8 @@ export type DeviceType =
   | 'light'
   | 'fan'
   | 'door'
-  | 'alarm';
+  | 'alarm'
+  | 'curtain';
 
 export type RoomId =
   | 'living-room'
@@ -13,6 +14,7 @@ export type RoomId =
   | 'hallway'
   | 'entrance'
   | 'garden'
+  | 'dining-room'
   | 'outdoor';
 
 export type OperatingMode = 'manual' | 'automatic';
@@ -26,6 +28,8 @@ export interface Device {
   online: boolean;
   mode: OperatingMode;
   lastUpdated: string;
+  virtual?: boolean;
+  pending?: boolean;
 }
 
 export interface SensorData {
@@ -36,6 +40,22 @@ export interface SensorData {
   motionDetected: boolean;
   gasDetected: boolean;
   timestamp: string;
+  source?: 'simulation' | 'esp32' | null;
+  gardenLight?: number;
+  bedroomLight?: number;
+  outdoorTemperature?: number;
+  pressure?: number;
+  distance?: number;
+  sound?: boolean | null;
+  touch?: boolean | null;
+  vibration?: boolean | null;
+  sdReady?: boolean | null;
+  oledReady?: boolean | null;
+  dhtReady?: boolean | null;
+  bmpReady?: boolean | null;
+  mpuReady?: boolean | null;
+  gasReady?: boolean;
+  motionReady?: boolean;
 }
 
 export interface Room {
@@ -64,7 +84,7 @@ export interface AutomationRule {
   name: string;
   description: string;
   enabled: boolean;
-  sensor: 'temperature' | 'humidity' | 'lightLevel' | 'gasLevel' | 'motionDetected';
+  sensor: 'temperature' | 'humidity' | 'lightLevel' | 'gasLevel' | 'motionDetected' | 'gardenLight' | 'bedroomLight' | 'outdoorTemperature' | 'pressure' | 'distance' | 'sound' | 'touch' | 'vibration';
   operator: 'greater' | 'less' | 'equal';
   threshold: number;
   deviceId: string;

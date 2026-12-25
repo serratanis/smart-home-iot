@@ -1,3 +1,4 @@
+import { uid } from '../utils/format';
 
 import { useState } from 'react';
 
@@ -12,7 +13,7 @@ import '../styles/modules.css';
 
 export default function Scenes() {
   const {
-    devices, scenes, activateScene,
+    devices, scenes, activateScene, settings,
     addScene, removeScene,
     setDeviceMode, addActivity
   } = useHomeStore();
@@ -33,12 +34,12 @@ export default function Scenes() {
     if (!name.trim()) return;
 
     addScene({
-      id: crypto.randomUUID(),
+      id: uid(),
       name: name.trim(),
       description: description.trim() || 'Kişisel ev senaryosu',
       icon: 'layers',
       actions: devices
-        .filter(d => d.type === 'light' || d.type === 'fan')
+        .filter(d => ['light','fan','curtain'].includes(d.type) && d.online)
         .map(device => ({
           deviceId: device.id,
           isOn: device.isOn
@@ -85,7 +86,7 @@ export default function Scenes() {
                 {scene.actions.map(action => (
                   <div key={action.deviceId}>
                     <span>
-                      {devices.find(d => d.id === action.deviceId)?.name}
+                      {devices.find(d => d.id === action.deviceId)?.name}{!settings.simulationMode&&!devices.find(d=>d.id===action.deviceId)?.online?" (bağlı değil)":""}
                     </span>
                     <strong className={action.isOn ? 'positive' : 'muted'}>
                       {action.isOn ? 'Açık' : 'Kapalı'}
@@ -97,7 +98,7 @@ export default function Scenes() {
               <button
                 className="module-button"
                 onClick={() => {
-                  scene.actions.forEach(action =>
+                  scene.actions.filter(action=>devices.find(d=>d.id===action.deviceId)?.online).forEach(action =>
                     setDeviceMode(action.deviceId, 'manual')
                   );
                   activateScene(scene.id);
@@ -122,7 +123,7 @@ export default function Scenes() {
       <section className="panel">
         <h2>Kendi Senaryonu Oluştur</h2>
         <p className="muted">
-          Aydınlatma ve fan durumlarını kişisel bir senaryo olarak kaydet.
+          Aydınlatma, perde ve fan durumlarını kişisel bir senaryo olarak kaydet.
         </p>
 
         <form className="module-form" onSubmit={saveScene}>

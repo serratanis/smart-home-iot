@@ -111,9 +111,12 @@ export default function Settings() {
             </button>
           ))}
 
+          <button className="module-button" onClick={()=>{
+            if(settings.simulationMode&&!confirm("Gerçek ESP32 moduna geçilsin mi?"))return;
+            updateSettings({simulationMode:!settings.simulationMode});
+          }}>{settings.simulationMode?"Gerçek ESP32 moduna geç":"Simülasyon moduna geç"}</button>
           <div className="module-notice">
-            Simülasyon modu şu anda zorunludur.
-            Gerçek donanım bağlantısı tamamlandığında değiştirilebilir.
+            {settings.simulationMode ? "Simülasyon aktif. Fiziksel cihazdan veri alınmıyor." : "Gerçek ESP32 modu. Cihaz çevrimdışıysa komut gönderilmez."}
           </div>
         </section>
 
@@ -127,7 +130,7 @@ export default function Settings() {
             ['Bağlantı durumu', connection.connected ? 'Bağlı' : 'Bağlı değil'],
             ['IP adresi', connection.ipAddress || 'Henüz atanmadı'],
             ['Firmware sürümü', connection.firmwareVersion],
-            ['Çalışma ortamı', 'Simülasyon']
+            ['Çalışma ortamı', settings.simulationMode?'Simülasyon':'Gerçek ESP32']
           ].map(([name, value]) => (
             <div className="setting-info-row" key={name}>
               <span>{name}</span>
@@ -144,7 +147,7 @@ export default function Settings() {
 
           {[
             ['Proje', 'SmartHome IoT'],
-            ['Sürüm', '0.1.0'],
+            ['Sürüm', '2.1.0'],
             ['Frontend', 'React + TypeScript'],
             ['Durum yönetimi', 'Zustand'],
             ['Mikrodenetleyici', 'ESP32'],
@@ -155,6 +158,8 @@ export default function Settings() {
               <strong>{value}</strong>
             </div>
           ))}
+          <div className="module-notice">iPhone: aynı yerel ağda Terminal’deki Telefon/ESP32 adresini Safari’de aç. Paylaş → Ana Ekrana Ekle.</div>
+          <button className="module-button secondary" onClick={()=>{localStorage.removeItem('smarthome-access');location.reload();}}>Oturumu kapat</button>
         </section>
       </div>
     </div>

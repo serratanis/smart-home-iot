@@ -1,47 +1,36 @@
-
 import { useState } from 'react';
-
-import {
-  Map,
-  Lightbulb,
-  Fan,
-  DoorOpen,
-  Thermometer,
-  Droplets,
-  ShieldCheck,
-  ZoomIn,
-  ZoomOut,
-  Maximize,
-  Power,
-  Activity,
-  AlertTriangle,
-  Sun,
-  Wifi
-} from 'lucide-react';
-
+import { Map, Lightbulb, Fan, DoorOpen, Thermometer, Droplets, ShieldCheck, ZoomIn, ZoomOut, Maximize, Power, Activity, Sun, Wind, Volume2, Waves, Move, Monitor, Image, LayoutGrid } from 'lucide-react';
 import { useHomeStore } from '../store/homeStore';
 import { ROOMS } from '../utils/constants';
-import type { RoomId } from '../types';
-
+import { numberText } from '../utils/format';
+import type { RoomId, SensorData } from '../types';
 import '../styles/floorplan.css';
 
-const roomLayout: {
-  id: RoomId;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}[] = [
-  { id: 'living-room', x: 30, y: 30, width: 320, height: 240 },
-  { id: 'kitchen', x: 470, y: 30, width: 300, height: 240 },
-  { id: 'bedroom', x: 30, y: 280, width: 320, height: 240 },
-  { id: 'bathroom', x: 470, y: 280, width: 300, height: 240 },
-  { id: 'hallway', x: 360, y: 30, width: 100, height: 490 },
-  { id: 'entrance', x: 300, y: 530, width: 200, height: 90 },
-  { id: 'garden', x: 30, y: 530, width: 260, height: 180 },
-  { id: 'outdoor', x: 510, y: 530, width: 260, height: 180 }
+// Coordinates follow the actual model photo (768 × 1024).
+const layout: {id:RoomId;x:number;y:number;w:number;h:number;ox?:number;oy?:number;ow?:number;oh?:number}[] = [
+ {id:'dining-room',x:38,y:100,w:245,h:275,ox:510,oy:530,ow:260,oh:180},
+ {id:'bedroom',x:296,y:96,w:278,h:290,ox:30,oy:280,ow:320,oh:240},
+ {id:'bathroom',x:586,y:96,w:150,h:290,ox:470,oy:280,ow:300,oh:240},
+ {id:'hallway',x:267,y:400,w:422,h:173},
+ {id:'entrance',x:700,y:419,w:52,h:139},
+ {id:'garden',x:84,y:595,w:218,h:252,ox:30,oy:530,ow:260,oh:180},
+ {id:'kitchen',x:309,y:595,w:163,h:294,ox:470,oy:30,ow:300,oh:240},
+ {id:'living-room',x:483,y:595,w:254,h:294,ox:30,oy:30,ow:320,oh:240}
 ];
-
+const roomReadings: Partial<Record<RoomId,{key:keyof SensorData;label:string;unit:string;pin:string}[]>>={
+ 'living-room':[{key:'temperature',label:'DHT11 Sıcaklık',unit:'°C',pin:'GPIO4'},{key:'humidity',label:'DHT11 Nem',unit:'%',pin:'GPIO4'},{key:'lightLevel',label:'LDR Salon',unit:'%',pin:'GPIO34'},{key:'touch',label:'Dokunmatik',unit:'',pin:'GPIO15'},{key:'oledReady',label:'OLED ekran',unit:'',pin:'I²C'}],
+ kitchen:[{key:'gasLevel',label:'MQ-2 Gaz göstergesi',unit:'%',pin:'GPIO33'},{key:'gasDetected',label:'Gaz uyarısı',unit:'',pin:'Eğitim prototipi'}],
+ bedroom:[{key:'bedroomLight',label:'LDR Yatak odası',unit:'%',pin:'GPIO35'},{key:'sound',label:'Ses sensörü',unit:'',pin:'GPIO17'}],
+ hallway:[{key:'motionDetected',label:'PIR Hareket',unit:'',pin:'GPIO16'}],
+ entrance:[{key:'distance',label:'HC-SR04 Mesafe',unit:'cm',pin:'GPIO27 / 14'},{key:'vibration',label:'MPU6050 Sarsıntı',unit:'',pin:'I²C'}],
+ garden:[{key:'gardenLight',label:'LDR Bahçe',unit:'%',pin:'GPIO32'},{key:'pressure',label:'BMP280 Basınç',unit:'hPa',pin:'I²C'},{key:'outdoorTemperature',label:'BMP280 Sıcaklık',unit:'°C',pin:'I²C'}],
+};
+function readingText(sensor:SensorData,key:keyof SensorData,unit:string){
+ const v=sensor[key];
+ if(!sensor.source||(key==='gasDetected'&&!sensor.gasReady)||(key==='motionDetected'&&!sensor.motionReady))return '—';
+ if(typeof v==='boolean')return key==='oledReady'?(v?'Hazır':'Algılanmadı'):(v?'Algılandı':'Yok');
+ return numberText(typeof v==='number'?v:undefined,unit,['temperature','outdoorTemperature','pressure','distance'].includes(key)?1:0);
+}
 function Furniture({ room }: { room: RoomId }) {
   switch (room) {
     case 'living-room':
@@ -219,7 +208,7 @@ function Furniture({ room }: { room: RoomId }) {
         </g>
       );
 
-    case 'outdoor':
+    case 'dining-room':
       return (
         <g>
           <rect x="525" y="545" width="230" height="150"
@@ -265,603 +254,80 @@ function Plant({ x, y }: { x: number; y: number }) {
   );
 }
 
-export default function FloorPlan() {
-  const {
-    devices,
-    sensors,
-    toggleDevice,
-    setAllLights
-  } = useHomeStore();
-
-  const [selectedRoom, setSelectedRoom] =
-    useState<RoomId>('living-room');
-
-  const [zoom, setZoom] = useState(1);
-
-  const fan = devices.find(d => d.id === 'fan-1');
-  const door = devices.find(d => d.id === 'door-1');
-
-  const room = ROOMS.find(r => r.id === selectedRoom);
-
-  const roomDevices = devices.filter(
-    d => d.room === selectedRoom
-  );
-
-  const lights = devices.filter(d => d.type === 'light');
-  const activeLights = lights.filter(d => d.isOn).length;
-
-  return (
-    <div className="floorplan-page">
-      <section className="welcome-section">
-        <div>
-          <div className="eyebrow">
-            <Map size={15} />
-            INTERACTIVE HOME MAP
-          </div>
-
-          <h1>Ev Kat Planı</h1>
-
-          <p>
-            Evinizi görsel olarak keşfedin ve
-            cihazlarınızı doğrudan yönetin.
-          </p>
-        </div>
-
-        <div className="welcome-decoration">
-          <Map size={75} strokeWidth={1} />
-        </div>
-      </section>
-
-      <div className="floorplan-summary">
-        <div className="panel floor-stat">
-          <Lightbulb size={23} color="#facc15" />
-          <div>
-            <small>Aktif aydınlatma</small>
-            <strong>{activeLights}/8</strong>
-          </div>
-        </div>
-
-        <div className="panel floor-stat">
-          <Thermometer size={23} color="#fb923c" />
-          <div>
-            <small>Sıcaklık</small>
-            <strong>{sensors.temperature.toFixed(1)}°C</strong>
-          </div>
-        </div>
-
-        <div className="panel floor-stat">
-          <Droplets size={23} color="#60a5fa" />
-          <div>
-            <small>Nem oranı</small>
-            <strong>%{sensors.humidity}</strong>
-          </div>
-        </div>
-
-        <div className="panel floor-stat">
-          <ShieldCheck size={23} color="#34d399" />
-          <div>
-            <small>Sensör durumu</small>
-            <strong>
-              {sensors.gasDetected
-                ? 'Gaz uyarısı'
-                : sensors.motionDetected
-                  ? 'Hareket var'
-                  : 'Normal'}
-            </strong>
-          </div>
-        </div>
-      </div>
-
-      <div className="floorplan-layout">
-        <section className="panel floorplan-main">
-          <div className="floorplan-toolbar">
-            <div>
-              <h2>Akıllı Ev Modeli</h2>
-              <p className="muted">
-                Kontrol etmek istediğiniz odayı seçin.
-              </p>
-            </div>
-
-            <div className="zoom-controls">
-              <button
-                aria-label="Uzaklaştır"
-                onClick={() =>
-                  setZoom(z => Math.max(.75, z - .15))
-                }
-              >
-                <ZoomOut size={19} />
-              </button>
-
-              <span>{Math.round(zoom * 100)}%</span>
-
-              <button
-                aria-label="Yakınlaştır"
-                onClick={() =>
-                  setZoom(z => Math.min(2, z + .15))
-                }
-              >
-                <ZoomIn size={19} />
-              </button>
-
-              <button
-                aria-label="Görünümü sıfırla"
-                onClick={() => setZoom(1)}
-              >
-                <Maximize size={18} />
-              </button>
-            </div>
-          </div>
-
-          <div className="floorplan-canvas">
-            <div
-              className="floorplan-zoom"
-              style={{ width: `${zoom * 100}%` }}
-            >
-              <svg
-                viewBox="0 0 800 745"
-                className="home-svg"
-              >
-                <defs>
-                  <pattern id="plan-grid"
-                    width="20" height="20"
-                    patternUnits="userSpaceOnUse">
-                    <path d="M20 0H0V20"
-                      fill="none"
-                      stroke="#64748b"
-                      strokeWidth=".4"
-                      opacity=".2" />
-                  </pattern>
-
-                  <radialGradient id="room-light">
-                    <stop offset="0%"
-                      stopColor="#fde68a"
-                      stopOpacity=".35" />
-                    <stop offset="100%"
-                      stopColor="#facc15"
-                      stopOpacity=".02" />
-                  </radialGradient>
-
-                  <filter id="lamp-glow">
-                    <feGaussianBlur stdDeviation="5" />
-                  </filter>
-                </defs>
-
-                <rect width="800" height="745"
-                  rx="14" fill="#0e1626" />
-
-                <rect width="800" height="745"
-                  fill="url(#plan-grid)" />
-
-                {roomLayout.map(layout => {
-                  const light = lights.find(
-                    d => d.room === layout.id
-                  );
-
-                  const isOn = light?.isOn ?? false;
-                  const selected =
-                    selectedRoom === layout.id;
-
-                  const roomInfo = ROOMS.find(
-                    r => r.id === layout.id
-                  );
-
-                  const cx = layout.x + layout.width / 2;
-                  const cy = layout.y + layout.height / 2;
-
-                  return (
-                    <g
-                      key={layout.id}
-                      className="interactive-room"
-                      role="button"
-                      tabIndex={0}
-                      aria-label={roomInfo?.name}
-                      aria-pressed={selected}
-                      onClick={() =>
-                        setSelectedRoom(layout.id)
-                      }
-                      onKeyDown={e => {
-                        if (
-                          e.key === 'Enter' ||
-                          e.key === ' '
-                        ) {
-                          e.preventDefault();
-                          setSelectedRoom(layout.id);
-                        }
-                      }}
-                    >
-                      <rect
-                        x={layout.x}
-                        y={layout.y}
-                        width={layout.width}
-                        height={layout.height}
-                        rx="5"
-                        fill={isOn ? '#45402a' : '#263344'}
-                        stroke={
-                          selected ? '#818cf8' : '#64748b'
-                        }
-                        strokeWidth={selected ? 4 : 6}
-                        className="room-background"
-                      />
-
-                      <Furniture room={layout.id} />
-
-                      {isOn && (
-                        <rect
-                          x={layout.x + 4}
-                          y={layout.y + 4}
-                          width={layout.width - 8}
-                          height={layout.height - 8}
-                          fill="url(#room-light)"
-                          pointerEvents="none"
-                        />
-                      )}
-
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r="16"
-                        fill={isOn ? '#fde047' : '#475569'}
-                        opacity=".8"
-                        filter={
-                          isOn
-                            ? 'url(#lamp-glow)'
-                            : undefined
-                        }
-                      />
-
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r="7"
-                        fill={isOn ? '#fef3c7' : '#94a3b8'}
-                        stroke={isOn ? '#facc15' : '#64748b'}
-                        strokeWidth="2"
-                      />
-
-                      <rect
-                        x={cx - Math.min(layout.width - 12, 120) / 2}
-                        y={layout.y + layout.height - 27}
-                        width={Math.min(layout.width - 12, 120)}
-                        height="21"
-                        rx="6"
-                        fill="#0b1120"
-                        opacity=".88"
-                      />
-
-                      <text
-                        x={cx}
-                        y={layout.y + layout.height - 12}
-                        textAnchor="middle"
-                        fill="#e2e8f0"
-                        fontSize="11"
-                        fontWeight="600"
-                      >
-                        {roomInfo?.name}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {/* Pencereler */}
-                <g stroke="#7dd3fc"
-                  strokeWidth="5"
-                  opacity=".75">
-                  <path d="M115 30H260" />
-                  <path d="M30 115V195" />
-                  <path d="M535 30H650" />
-                  <path d="M30 355V440" />
-                  <path d="M770 335V410" />
-                </g>
-
-                {/* Gecis noktalarinin gosterimi */}
-                <g stroke="#263344" strokeWidth="9">
-                  <path d="M350 185V235" />
-                  <path d="M470 185V235" />
-                  <path d="M350 345V395" />
-                  <path d="M470 345V395" />
-                  <path d="M380 520H440" />
-                </g>
-
-                {/* Fan */}
-                <g
-                  transform="translate(730,115)"
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Havalandırmayı değiştir"
-                  onClick={() => toggleDevice('fan-1')}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      toggleDevice('fan-1');
-                    }
-                  }}
-                  className="svg-device"
-                >
-                  <circle r="22"
-                    fill="#0f172a"
-                    stroke={fan?.isOn ? '#34d399' : '#64748b'}
-                    strokeWidth="2" />
-
-                  <g className={fan?.isOn ? 'fan-spinning' : ''}>
-                    {[0, 90, 180, 270].map(angle => (
-                      <ellipse
-                        key={angle}
-                        cx="0"
-                        cy="-9"
-                        rx="5"
-                        ry="10"
-                        fill={fan?.isOn ? '#34d399' : '#94a3b8'}
-                        transform={`rotate(${angle})`}
-                      />
-                    ))}
-                    <circle r="4" fill="#e2e8f0" />
-                  </g>
-                </g>
-
-                {/* Servo kontrollu giris kapisi */}
-                <g
-                  transform="translate(370,620)"
-                  className="svg-device"
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Giriş kapısını değiştir"
-                  onClick={() => toggleDevice('door-1')}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      toggleDevice('door-1');
-                    }
-                  }}
-                >
-                  <path d="M0 0A60 60 0 0 0 60 -60"
-                    fill="none"
-                    stroke="#94a3b8"
-                    strokeDasharray="4 4" />
-
-                  <rect
-                    x="0"
-                    y="-7"
-                    width="60"
-                    height="9"
-                    rx="2"
-                    fill={door?.isOn ? '#34d399' : '#b68b60'}
-                    className={
-                      door?.isOn
-                        ? 'entry-door door-open'
-                        : 'entry-door'
-                    }
-                  />
-                </g>
-
-                {/* Sicaklik ve nem sensoru */}
-                <g transform="translate(310,113)">
-                  <circle r="12" fill="#1e3a5f"
-                    stroke="#60a5fa" />
-                  <text y="4" textAnchor="middle"
-                    fontSize="9" fill="#93c5fd">
-                    TH
-                  </text>
-                </g>
-
-                {/* Gaz sensoru */}
-                <g
-                  transform="translate(568,110)"
-                  className={
-                    sensors.gasDetected
-                      ? 'sensor-alert'
-                      : ''
-                  }
-                >
-                  <circle
-                    r="13"
-                    fill={
-                      sensors.gasDetected
-                        ? '#991b1b'
-                        : '#164e3b'
-                    }
-                    stroke={
-                      sensors.gasDetected
-                        ? '#f87171'
-                        : '#34d399'
-                    }
-                  />
-                  <text y="3" textAnchor="middle"
-                    fontSize="8" fill="#ffffff">
-                    GAS
-                  </text>
-                </g>
-
-                {/* Hareket sensoru */}
-                <g
-                  transform="translate(410,100)"
-                  className={
-                    sensors.motionDetected
-                      ? 'sensor-alert'
-                      : ''
-                  }
-                >
-                  <circle r="13" fill="#312e81"
-                    stroke="#818cf8" />
-                  <text y="3" textAnchor="middle"
-                    fontSize="8" fill="#ffffff">
-                    PIR
-                  </text>
-                </g>
-
-                {/* LDR sensoru */}
-                <g transform="translate(260,590)">
-                  <circle r="13" fill="#713f12"
-                    stroke="#facc15" />
-                  <text y="3" textAnchor="middle"
-                    fontSize="8" fill="#ffffff">
-                    LDR
-                  </text>
-                </g>
-              </svg>
-            </div>
-          </div>
-
-          <div className="floorplan-legend">
-            <span>
-              <i style={{ background: '#facc15' }} />
-              Işık açık
-            </span>
-
-            <span>
-              <i style={{ background: '#64748b' }} />
-              Işık kapalı
-            </span>
-
-            <span>
-              <i style={{ background: '#818cf8' }} />
-              Seçili oda
-            </span>
-
-            <span>
-              <i style={{ background: '#34d399' }} />
-              Aktif cihaz
-            </span>
-
-            <span>
-              <i style={{ background: '#f87171' }} />
-              Uyarı
-            </span>
-          </div>
-        </section>
-
-        <aside className="floorplan-details">
-          <section className="panel">
-            <div className="eyebrow">
-              ODA YÖNETİMİ
-            </div>
-
-            <h2 className="room-title">
-              {room?.name}
-            </h2>
-
-            <p className="muted">
-              {room?.description}
-            </p>
-
-            <div className="room-selector">
-              {ROOMS.map(item => (
-                <button
-                  key={item.id}
-                  className={
-                    selectedRoom === item.id
-                      ? 'room-chip selected'
-                      : 'room-chip'
-                  }
-                  onClick={() => setSelectedRoom(item.id)}
-                >
-                  {item.name}
-                </button>
-              ))}
-            </div>
-
-            <h3 className="floor-subtitle">
-              Oda cihazları
-            </h3>
-
-            {roomDevices.map(device => {
-              const Icon =
-                device.type === 'light'
-                  ? Lightbulb
-                  : device.type === 'fan'
-                    ? Fan
-                    : device.type === 'door'
-                      ? DoorOpen
-                      : AlertTriangle;
-
-              return (
-                <button
-                  className="control-row"
-                  key={device.id}
-                  onClick={() => toggleDevice(device.id)}
-                  aria-pressed={device.isOn}
-                >
-                  <Icon
-                    size={20}
-                    color={device.isOn ? '#facc15' : undefined}
-                  />
-
-                  <span>{device.name}</span>
-
-                  <div
-                    className={
-                      `toggle ${device.isOn ? 'on' : ''}`
-                    }
-                  >
-                    <span />
-                  </div>
-                </button>
-              );
-            })}
-          </section>
-
-          <section className="panel">
-            <h2>Toplu Kontrol</h2>
-
-            <div className="floor-actions">
-              <button onClick={() => setAllLights(true)}>
-                <Sun size={18} />
-                Tüm ışıkları aç
-              </button>
-
-              <button onClick={() => setAllLights(false)}>
-                <Power size={18} />
-                Tüm ışıkları kapat
-              </button>
-            </div>
-          </section>
-
-          <section className="panel">
-            <h2>Sensör Bilgileri</h2>
-
-            <div className="floor-sensors">
-              <div className="sensor-row">
-                <Thermometer size={19} />
-                <span>Sıcaklık</span>
-                <strong>{sensors.temperature.toFixed(1)}°C</strong>
-              </div>
-
-              <div className="sensor-row">
-                <Sun size={19} />
-                <span>Işık</span>
-                <strong>%{sensors.lightLevel}</strong>
-              </div>
-
-              <div className="sensor-row">
-                <Activity size={19} />
-                <span>Hareket</span>
-                <strong>
-                  {sensors.motionDetected ? 'Var' : 'Yok'}
-                </strong>
-              </div>
-
-              <div className="sensor-row">
-                <AlertTriangle size={19} />
-                <span>Gaz</span>
-                <strong
-                  className={
-                    sensors.gasDetected ? 'danger' : 'positive'
-                  }
-                >
-                  {sensors.gasDetected ? 'Uyarı' : 'Normal'}
-                </strong>
-              </div>
-            </div>
-          </section>
-
-          <div className="floorplan-info">
-            <Wifi size={18} />
-            <span>
-              Kat planı merkezi sistem durumuyla
-              eş zamanlı çalışmaktadır.
-            </span>
-          </div>
-        </aside>
-      </div>
+export default function FloorPlan(){
+ const {devices,sensors,settings,toggleDevice,setAllLights}=useHomeStore();
+ const [selectedRoom,setSelectedRoom]=useState<RoomId>('living-room');
+ const [zoom,setZoom]=useState(1);
+ const [photo,setPhoto]=useState(false);
+ const room=ROOMS.find(r=>r.id===selectedRoom);
+ const lights=devices.filter(d=>d.type==='light');
+ const roomDevices=devices.filter(d=>d.room===selectedRoom);
+ const activeLights=lights.filter(d=>d.online&&d.isOn).length;
+ const fan=devices.find(d=>d.id==='fan-1'),door=devices.find(d=>d.id==='door-1'),curtain=devices.find(d=>d.id==='curtain-1');
+ const roomState=(id:RoomId)=>roomReadings[id]?.[0];
+ return <div className="floorplan-page">
+  <section className="welcome-section"><div><div className="eyebrow"><Map size={15}/> INTERACTIVE HOME MAP</div><h1>Ev Kat Planı</h1><p>1/25 ölçekli gerçek maketinizin odalarını ve sensörlerini keşfedin.</p></div><Map size={75} className="welcome-decoration" strokeWidth={1}/></section>
+  <div className="floorplan-summary">
+   <div className="panel floor-stat"><Lightbulb size={23} color="#facc15"/><div><small>Aktif aydınlatma</small><strong>{activeLights}/{lights.filter(d=>d.online).length}</strong></div></div>
+   <div className="panel floor-stat"><Thermometer size={23} color="#fb923c"/><div><small>Sıcaklık</small><strong>{numberText(sensors.temperature,'°C',1)}</strong></div></div>
+   <div className="panel floor-stat"><Droplets size={23} color="#60a5fa"/><div><small>Nem oranı</small><strong>{numberText(sensors.humidity,'%')}</strong></div></div>
+   <div className="panel floor-stat"><ShieldCheck size={23} color="#34d399"/><div><small>Sensör durumu</small><strong>{!sensors.source?'Veri yok':sensors.gasDetected?'Gaz uyarısı':sensors.motionDetected?'Hareket var':'İzleniyor'}</strong></div></div>
+  </div>
+  <div className="floorplan-layout">
+   <section className="panel floorplan-main">
+    <div className="floorplan-toolbar">
+     <div><h2>Akıllı Ev Modeli</h2><p className="muted">Oda düzeni gerçek makete göre düzenlendi.</p></div>
+     <div className="zoom-controls">
+      <button title="Çizim" aria-label="Çizim görünümü" onClick={()=>setPhoto(false)} style={{color:!photo?'#818cf8':undefined}}><LayoutGrid size={18}/></button>
+      <button title="Maket fotoğrafı" aria-label="Maket fotoğrafı" onClick={()=>setPhoto(true)} style={{color:photo?'#818cf8':undefined}}><Image size={18}/></button>
+      <button aria-label="Uzaklaştır" onClick={()=>setZoom(z=>Math.max(.75,z-.15))}><ZoomOut size={19}/></button><span>{Math.round(zoom*100)}%</span>
+      <button aria-label="Yakınlaştır" onClick={()=>setZoom(z=>Math.min(2,z+.15))}><ZoomIn size={19}/></button><button aria-label="Görünümü sıfırla" onClick={()=>setZoom(1)}><Maximize size={18}/></button>
+     </div>
     </div>
-  );
+    <div className="floorplan-canvas"><div className="floorplan-zoom" style={{width:zoom*100+'%'}}>
+    <svg viewBox="0 0 768 1024" className="home-svg" role="group" aria-label="Maket kat planı">
+     <defs><pattern id="plan-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#64748b" strokeWidth=".5" opacity=".2"/></pattern><radialGradient id="room-light"><stop offset="0%" stopColor="#fde68a" stopOpacity=".42"/><stop offset="100%" stopColor="#facc15" stopOpacity=".03"/></radialGradient></defs>
+     <rect width="768" height="1024" fill="#0e1626"/><rect width="768" height="1024" fill="url(#plan-grid)"/>
+     {photo?<image href="/maket.webp" width="768" height="1024" preserveAspectRatio="none"/>:<g><rect x="26" y="82" width="726" height="829" rx="6" fill="#334155" stroke="#64748b" strokeWidth="5"/><rect x="28" y="399" width="236" height="180" fill="#302e28" stroke="#64748b" strokeWidth="3"/><rect x="28" y="582" width="272" height="322" fill="#28483b"/></g>}
+     {layout.map(l=>{
+      const info=ROOMS.find(r=>r.id===l.id),light=lights.find(d=>d.room===l.id),on=!!light?.online&&light.isOn;
+      const selected=l.id===selectedRoom,first=roomState(l.id),cx=l.x+l.w/2,cy=l.y+l.h/2;
+      return <g key={l.id} role="button" tabIndex={0} aria-label={info?.name} aria-pressed={selected} onClick={()=>setSelectedRoom(l.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedRoom(l.id);}}} className="interactive-room">
+       <rect className="room-background" x={l.x} y={l.y} width={l.w} height={l.h} rx="5" fill={photo?'#0e162640':on?'#45402a':l.id==='garden'?'#28483b':'#263344'} stroke={selected?'#a5b4fc':photo?'#94a3b870':'#64748b'} strokeWidth={selected?5:3}/>
+       {!photo&&l.ox!==undefined&&l.oy!==undefined&&l.ow!==undefined&&l.oh!==undefined&&<g transform={`translate(${l.x},${l.y}) scale(${l.w/l.ow},${l.h/l.oh}) translate(${-l.ox},${-l.oy})`} pointerEvents="none"><Furniture room={l.id}/></g>}
+       {on&&<rect x={l.x+3} y={l.y+3} width={l.w-6} height={l.h-6} fill="url(#room-light)" pointerEvents="none"/>}
+       {light?.online&&<circle cx={cx} cy={cy} r="10" fill={on?'#fde68a':'#64748b'} stroke={on?'#facc15':'#94a3b8'} strokeWidth="2"/>}
+       {l.id==='entrance'?<text x={cx} y={cy} textAnchor="middle" fill="#f1f5f9" fontWeight="bold" fontSize="14" transform={`rotate(-90 ${cx} ${cy})`}>GİRİŞ</text>:<><rect x={l.x+7} y={l.y+l.h-48} width={l.w-14} height="42" rx="7" fill="#0b1120" opacity=".94"/><text x={cx} y={l.y+l.h-30} textAnchor="middle" fill="#f1f5f9" fontSize="16" fontWeight="600">{info?.name}</text>{first&&<text x={cx} y={l.y+l.h-13} textAnchor="middle" fill="#a5b4fc" fontSize="13">{readingText(sensors,first.key,first.unit)}</text>}</>}
+      </g>;
+     })}
+     {!photo&&<g stroke="#7dd3fc" strokeWidth="5" opacity=".75"><path d="M390 96H510"/><path d="M38 160V235"/><path d="M737 680V780"/></g>}
+     <g transform="translate(430 624)" role="button" tabIndex={0} aria-label="Mutfak fanı kontrolü" onClick={()=>fan?.online&&toggleDevice('fan-1')} onKeyDown={e=>{if(e.key==='Enter'&&fan?.online)toggleDevice('fan-1')}} className="svg-device">
+      <circle r="23" fill="#0f172a" stroke={fan?.isOn?'#34d399':'#64748b'} strokeWidth="2"/>
+      <g className={fan?.online&&fan.isOn?'fan-spinning':''}>{[0,90,180,270].map(a=><ellipse key={a} cx="0" cy="-10" rx="5" ry="10" fill={fan?.isOn?'#34d399':'#94a3b8'} transform={`rotate(${a})`}/>)}</g>
+     </g>
+     <g transform="translate(693 488)" role="button" tabIndex={0} aria-label="Ana kapıyı kontrol et" onClick={()=>door?.online&&toggleDevice('door-1')} onKeyDown={e=>{if(e.key==='Enter'&&door?.online)toggleDevice('door-1')}} className="svg-device">
+      <circle r="23" fill="#0f172a" stroke={door?.isOn?'#34d399':'#64748b'} strokeWidth="2"/><path d="M-10 12V-13H10V12" fill="none" stroke="#94a3b8" strokeWidth="3"/><rect className={`entry-door ${door?.isOn?'door-open':''}`} x="-8" y="-10" width="16" height="23" rx="2" fill={door?.isOn?'#34d399':'#64748b'}/>
+     </g>
+     <g transform="translate(527 120)" role="button" tabIndex={0} aria-label="Perde kontrolü" onClick={()=>curtain?.online&&toggleDevice('curtain-1')} onKeyDown={e=>{if(e.key==='Enter'&&curtain?.online)toggleDevice('curtain-1')}} className="svg-device">
+      <circle r="23" fill="#0f172a" stroke="#818cf8" strokeWidth="2"/><rect x="-14" y="-13" width="28" height="26" rx="3" fill="#64748b"/><path d={curtain?.isOn?'M-14 -13V13M14 -13V13':'M-8 -13V13M0 -13V13M8 -13V13'} stroke="#dbeafe" strokeWidth="4"/>
+     </g>
+     {[[520,815,'DHT'],[710,688,'LDR'],[360,628,'MQ2'],[460,459,'PIR'],[325,120,'SES'],[197,630,'BMP'],[256,759,'LDR'],[686,433,'US']].map(([x,y,label])=><g key={String(label)+x} pointerEvents="none" transform={`translate(${x},${y})`}><circle r="17" fill="#132b28" stroke="#34d399" strokeWidth="2"/><text y="4" fill="#a7f3d0" fontSize="9" fontWeight="700" textAnchor="middle">{label}</text></g>)}
+    </svg></div></div>
+    <div className="floorplan-legend"><span><i style={{background:'#facc15'}}/>Aydınlatma</span><span><i style={{background:'#34d399'}}/>Sensör / modül</span><span><i style={{background:'#818cf8'}}/>Seçili oda</span><span><i style={{background:'#7dd3fc'}}/>Pencere</span></div>
+   </section>
+   <aside className="floorplan-details">
+    <section className="panel"><h2>Oda seçimi</h2><h2 className="room-title">{room?.name}</h2><p className="muted">{room?.description}</p>
+     <div className="room-selector">{ROOMS.map(r=><button key={r.id} className={'room-chip '+(r.id===selectedRoom?'selected':'')} onClick={()=>setSelectedRoom(r.id)}>{r.name}</button>)}</div>
+     <h3 className="floor-subtitle">Oda cihazları</h3>
+     {roomDevices.map(d=>{const Icon=d.type==='light'?Lightbulb:d.type==='fan'?Fan:d.type==='door'?DoorOpen:d.type==='curtain'?Move:ShieldCheck;return <button key={d.id} className="control-row" aria-pressed={d.isOn} disabled={!d.online||d.pending} onClick={()=>toggleDevice(d.id)}><Icon size={19}/><span>{d.name}<small className="muted" style={{display:'block'}}>{d.virtual?(settings.simulationMode?'Sanal cihaz':'Fiziksel modül yok'):d.pending?'Komut bekleniyor':d.online?'Bağlı':'Bağlı değil'}</small></span><div className={'toggle '+(d.isOn?'on':'')}><span/></div></button>;})}
+     {!roomDevices.length&&<p className="muted">Kontrol çıkışı bulunmuyor.</p>}
+     <div className="floor-actions"><button onClick={()=>setAllLights(true)}><Lightbulb size={18}/>Tüm uygun ışıkları aç</button><button onClick={()=>setAllLights(false)}><Power size={18}/>Tümünü kapat</button></div>
+    </section>
+    <section className="panel"><h2>Odaya ait sensörler</h2><div className="floor-sensors">
+     {(roomReadings[selectedRoom]||[]).map(r=>{const Icon=r.key==='temperature'||r.key==='outdoorTemperature'?Thermometer:r.key==='humidity'?Droplets:r.key==='gasLevel'||r.key==='gasDetected'?Wind:r.key==='sound'?Volume2:r.key==='distance'?Waves:r.key==='oledReady'?Monitor:r.key.toLowerCase().includes('light')?Sun:Activity;return <div className="sensor-row" key={r.key}><Icon size={18}/><span>{r.label}<small className="muted" style={{display:'block'}}>{r.pin}</small></span><strong>{readingText(sensors,r.key,r.unit)}</strong></div>;})}
+     {!roomReadings[selectedRoom]?.length&&<p className="muted">Bu odada fiziksel sensör planlanmadı.</p>}
+     </div><div className="floorplan-info"><Activity size={20}/>{settings.simulationMode?'Simülasyon verileri — sanal oda ışıkları gösterilebilir.':'Gerçek cihaz verileri — bağlanmayan çıkışlar kapalıdır.'}</div></section>
+   </aside>
+  </div>
+ </div>;
 }

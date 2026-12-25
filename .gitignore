@@ -3,3 +3,14 @@
 build/
 secrets.h
 .env
+
+backend/data/
+firmware/smart_home/secrets.h
+
+.aydinlatma-yedek.*/
+node_modules/
+dist/
+backend/data/
+secrets.h
+.env
+.env.local

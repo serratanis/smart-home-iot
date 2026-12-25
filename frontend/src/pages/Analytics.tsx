@@ -1,3 +1,4 @@
+import { numberText } from '../utils/format';
 
 import { useState } from 'react';
 
@@ -19,11 +20,16 @@ const metrics = [
   { key: 'temperature', name: 'Sıcaklık', unit: '°C', color: '#fb923c', icon: Thermometer },
   { key: 'humidity', name: 'Nem', unit: '%', color: '#60a5fa', icon: Droplets },
   { key: 'lightLevel', name: 'Işık', unit: '%', color: '#facc15', icon: Sun },
-  { key: 'gasLevel', name: 'Sanal Gaz', unit: '%', color: '#34d399', icon: Wind }
+  { key: 'gasLevel', name: 'MQ-2 ADC göstergesi', unit: '%', color: '#34d399', icon: Wind },
+  { key: 'gardenLight', name: 'Bahçe ışığı', unit: '%', color: '#eab308', icon: Sun },
+  { key: 'bedroomLight', name: 'Yatak odası ışığı', unit: '%', color: '#f59e0b', icon: Sun },
+  { key: 'outdoorTemperature', name: 'Dış sıcaklık', unit: '°C', color: '#fb923c', icon: Thermometer },
+  { key: 'pressure', name: 'Basınç', unit: 'hPa', color: '#a78bfa', icon: Wind },
+  { key: 'distance', name: 'Giriş mesafesi', unit: 'cm', color: '#38bdf8', icon: Wind }
 ] as const;
 
 export default function Analytics() {
-  const { sensorHistory, sensors } = useHomeStore();
+  const { sensorHistory, sensors, settings } = useHomeStore();
 
   const [limit, setLimit] = useState(100);
 
@@ -34,6 +40,12 @@ export default function Analytics() {
     time: new Date(s.timestamp).toLocaleTimeString('tr-TR')
   }));
 
+  function exportCSV(){
+    const fields=metrics.map(m=>m.key);
+    const rows=[["timestamp","source",...fields].join(","),...history.map(s=>[s.timestamp,s.source,...fields.map(k=>Number.isFinite(s[k])?s[k]:"")].join(","))];
+    const url=URL.createObjectURL(new Blob(["\ufeff"+rows.join("\n")],{type:"text/csv;charset=utf-8"}));
+    const a=document.createElement("a"); a.href=url; a.download="SmartHome_Sensorler.csv"; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   return (
     <div className="module-page">
       <section className="welcome-section">
@@ -53,7 +65,7 @@ export default function Analytics() {
             <metric.icon size={27} color={metric.color} />
             <small>{metric.name}</small>
             <h2>
-              {sensors[metric.key].toFixed(1)}{metric.unit}
+              {numberText(sensors[metric.key],metric.unit,1)}
             </h2>
             <small>Son sensör ölçümü</small>
           </div>
@@ -75,21 +87,21 @@ export default function Analytics() {
             <option value={20}>Son 20 kayıt</option>
             <option value={50}>Son 50 kayıt</option>
             <option value={100}>Son 100 kayıt</option>
-            <option value={300}>Tüm kayıtlar</option>
-          </select>
+            <option value={300}>Son 300 kayıt</option>
+          </select><button className="module-button secondary" onClick={exportCSV}>CSV indir</button>
         </div>
       </section>
 
       <div className="analysis-grid">
         {metrics.map(metric => {
-          const values = history.map(s => s[metric.key]);
+          const values = history.map(s => s[metric.key]).filter((v):v is number => typeof v==="number"&&Number.isFinite(v));
 
-          const min = values.length ? Math.min(...values) : 0;
-          const max = values.length ? Math.max(...values) : 0;
+          const min = values.length ? Math.min(...values) : NaN;
+          const max = values.length ? Math.max(...values) : NaN;
 
           const average = values.length
             ? values.reduce((sum, value) => sum + value, 0) / values.length
-            : 0;
+            : NaN;
 
           return (
             <section className="panel" key={metric.key}>
@@ -101,15 +113,15 @@ export default function Analytics() {
               <div className="analysis-stats">
                 <div>
                   <small>Minimum</small>
-                  <strong>{min.toFixed(1)}</strong>
+                  <strong>{numberText(min,"",1)}</strong>
                 </div>
                 <div>
                   <small>Ortalama</small>
-                  <strong>{average.toFixed(1)}</strong>
+                  <strong>{numberText(average,"",1)}</strong>
                 </div>
                 <div>
                   <small>Maksimum</small>
-                  <strong>{max.toFixed(1)}</strong>
+                  <strong>{numberText(max,"",1)}</strong>
                 </div>
               </div>
 
@@ -143,8 +155,7 @@ export default function Analytics() {
       </div>
 
       <div className="module-notice">
-        Veriler mevcut oturuma ait simülasyon kayıtlarıdır.
-        Uzun dönemli raporlama veri tabanı entegrasyonuyla eklenecektir.
+        {settings.simulationMode?"Veriler SQLite simülasyon geçmişinden gelir.":"Veriler SQLite gerçek ESP32 geçmişinden gelir."} İki kaynak karıştırılmaz.
       </div>
     </div>
   );

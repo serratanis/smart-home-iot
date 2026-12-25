@@ -6,7 +6,7 @@ import {
   Lightbulb,
   Fan,
   DoorOpen,
-  ShieldAlert,
+  ShieldAlert, Move,
   Search,
   LayoutGrid,
   List,
@@ -35,6 +35,7 @@ const deviceIcons = {
   light: Lightbulb,
   fan: Fan,
   door: DoorOpen,
+  curtain: Move,
   alarm: ShieldAlert
 };
 
@@ -42,7 +43,8 @@ const deviceLabels = {
   light: 'Aydınlatma',
   fan: 'Havalandırma',
   door: 'Kapı',
-  alarm: 'Alarm'
+  curtain: 'Perde',
+  alarm: 'Yazılım alarmı'
 };
 
 function formatDate(value: string) {
@@ -51,7 +53,7 @@ function formatDate(value: string) {
 
 export default function Devices() {
   const {
-    devices,
+    devices, settings,
     toggleDevice,
     setDeviceMode,
     setAllLights
@@ -279,7 +281,7 @@ export default function Devices() {
             <option value="light">Aydınlatma</option>
             <option value="fan">Havalandırma</option>
             <option value="door">Kapı</option>
-            <option value="alarm">Alarm</option>
+            <option value="alarm">Alarm</option><option value="curtain">Perde</option>
           </select>
 
           <select
@@ -362,6 +364,7 @@ export default function Devices() {
                       device.isOn ? 'on' : ''
                     }`}
                     role="switch"
+                    disabled={!device.online || device.pending}
                     aria-checked={device.isOn}
                     aria-label={`${device.name} kontrolü`}
                     onClick={() =>
@@ -384,7 +387,7 @@ export default function Devices() {
                     device.isOn ? 'active' : ''
                   }`}>
                     <i />
-                    {device.isOn ? 'Aktif' : 'Pasif'}
+                    {!device.online ? 'Bağlı değil' : device.isOn ? 'Aktif' : 'Pasif'}
                   </span>
 
                   <span className="device-type">
@@ -458,7 +461,7 @@ export default function Devices() {
                         device.isOn ? 'active' : ''
                       }`}>
                         <i />
-                        {device.isOn ? 'Aktif' : 'Pasif'}
+                        {!device.online ? 'Bağlı değil' : device.isOn ? 'Aktif' : 'Pasif'}
                       </span>
                     </td>
 
@@ -474,7 +477,8 @@ export default function Devices() {
                           device.isOn ? 'on' : ''
                         }`}
                         role="switch"
-                        aria-checked={device.isOn}
+                        disabled={!device.online || device.pending}
+                    aria-checked={device.isOn}
                         aria-label={`${device.name} kontrolü`}
                         onClick={() =>
                           toggleDevice(device.id)
@@ -563,7 +567,7 @@ export default function Devices() {
                 <small>Çalışma Durumu</small>
 
                 <strong>
-                  {selectedDevice.isOn ? 'Aktif' : 'Pasif'}
+                  {!selectedDevice.online ? 'Bağlı değil' : selectedDevice.isOn ? 'Aktif' : 'Pasif'}
                 </strong>
               </div>
 
@@ -582,6 +586,7 @@ export default function Devices() {
                         ? 'selected'
                         : ''
                     }
+                    disabled={!selectedDevice.online || selectedDevice.pending || (selectedDevice.type==="door" && mode==="automatic")}
                     onClick={() =>
                       setDeviceMode(selectedDevice.id, mode)
                     }
@@ -623,8 +628,7 @@ export default function Devices() {
               <Activity size={17} />
 
               <span>
-                Cihaz şu anda simülasyon ortamında
-                çalışmaktadır.
+                {settings.simulationMode ? "Simülasyon ortamı" : selectedDevice.virtual ? "Fiziksel çıkış bağlı değil; yazılım göstergesi / sanal cihaz." : selectedDevice.online ? "ESP32 tarafından bildirilen komut durumu." : "ESP32 çevrimdışı veya çıkış firmware içinde kapalı."}
               </span>
             </div>
 
@@ -632,6 +636,7 @@ export default function Devices() {
               className={`device-primary-action ${
                 selectedDevice.isOn ? 'turn-off' : ''
               }`}
+              disabled={!selectedDevice.online || selectedDevice.pending}
               onClick={() =>
                 toggleDevice(selectedDevice.id)
               }

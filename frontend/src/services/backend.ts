@@ -1,295 +1,107 @@
-
 import { useHomeStore } from '../store/homeStore';
+import { INITIAL_DEVICES, INITIAL_SETTINGS, SCENES } from '../utils/constants';
+import type { ActivityEvent, AutomationRule, Device, OperatingMode, Scene, SensorData, SystemSettings } from '../types';
 
-import {
-  deviceAPI,
-  sensorAPI,
-  settingsAPI,
-  activityAPI
-} from './api';
-
-import {
-  socket,
-  connectSocket,
-  disconnectSocket
-} from './websocket';
-
-import type {
-  Device,
-  SensorData
-} from '../types';
-
-let started = false;
-let generation = 0;
-
-let requestQueue: Promise<void> = Promise.resolve();
-
-function enqueue(task: () => Promise<void>) {
-  const currentGeneration = generation;
-
-  requestQueue = requestQueue
-    .then(async () => {
-      if (
-        !started ||
-        currentGeneration !== generation
-      ) return;
-
-      await task();
-    })
-    .catch(error => {
-      console.error('[BACKEND ERROR]', error);
-
-      useHomeStore.getState().addActivity(
-        'Backend bağlantı hatası',
-        'İşlem sunucuya gönderilemedi.',
-        'warning'
-      );
-    });
+type Raw = Record<string, number | boolean | string | null | undefined>;
+interface Status {
+ mode: 'simulation'|'real'; online: boolean; source: 'simulation'|'esp32'|null; lastSeen:string|null;
+ sensors:Raw|null; outputs:Record<string,boolean|null>|null; modes:Record<string,'auto'|'manual'>;
+ pending:Record<string,unknown>; firmware:string|null; config:Partial<SystemSettings>;
+ rules:AutomationRule[]; scenes:Scene[]; events:{id:number;ts:string;source:string;title:string;detail:string}[];
 }
-
-function replaceDevice(device: Device) {
-  useHomeStore.setState(state => ({
-    devices: state.devices.map(item =>
-      item.id === device.id ? device : item
-    )
-  }));
+const idMap: Record<string,string> = { 'light-1':'light','fan-1':'fan','door-1':'door','curtain-1':'curtain' };
+const rawId=(id:string)=>idMap[id]||id;
+const keyStore='smarthome-access';
+export const getAccessKey=()=>localStorage.getItem(keyStore)||'';
+export const setAccessKey=(key:string)=>localStorage.setItem(keyStore,key);
+export async function request<T>(route:string,body?:unknown):Promise<T>{
+ const response=await fetch('/api/'+route,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+getAccessKey(),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+ const data=await response.json();
+ if(!response.ok)throw new Error(data.error||'Sunucu hatası');
+ return data as T;
 }
-
-function receiveDevices(devices: Device[]) {
-  useHomeStore.setState({ devices });
+const n=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:NaN;
+const b=(v:unknown)=>typeof v==='boolean'?v:null;
+function mapSensors(s:Raw|null,source:Status['source'],timestamp:string):SensorData{
+ return {temperature:n(s?.temperature),humidity:n(s?.humidity),lightLevel:n(s?.salonLight),gasLevel:n(s?.gasLevel),motionDetected:s?.motion===true,gasDetected:s?.gasDetected===true,gasReady:typeof s?.gasDetected==='boolean',motionReady:typeof s?.motion==='boolean',gardenLight:n(s?.gardenLight),bedroomLight:n(s?.bedroomLight),outdoorTemperature:n(s?.outdoorTemperature),pressure:n(s?.pressure),distance:n(s?.distance),sound:b(s?.sound),touch:b(s?.touch),vibration:b(s?.vibration),sdReady:b(s?.sdReady),oledReady:b(s?.oledReady),dhtReady:b(s?.dhtReady),bmpReady:b(s?.bmpReady),mpuReady:b(s?.mpuReady),source,timestamp};
 }
-
-function receiveSensor(sensor: SensorData | null) {
-  if (!sensor) return;
-
-  useHomeStore.setState(state => {
-    const exists = state.sensorHistory.some(
-      item => item.timestamp === sensor.timestamp
-    );
-
-    const history = exists
-      ? state.sensorHistory
-      : [...state.sensorHistory, sensor]
-          .sort((a, b) =>
-            a.timestamp.localeCompare(b.timestamp)
-          )
-          .slice(-300);
-
-    const isNewer =
-      !state.sensors.timestamp ||
-      sensor.timestamp >= state.sensors.timestamp;
-
-    return {
-      sensors: isNewer ? sensor : state.sensors,
-      sensorHistory: history
-    };
-  });
+function mapEvent(e:Status['events'][number]):ActivityEvent{
+ return {id:String(e.id),title:e.title,description:e.detail,severity:/Gaz uyarısı|Titreşim|Hareket|hata/i.test(e.title)?'warning':'info',timestamp:e.ts};
 }
-
-let refreshing = false;
-
-async function refreshActivities() {
-  if (refreshing || !started) return;
-
-  refreshing = true;
-
-  try {
-    const activities = await activityAPI.getAll();
-
-    if (started) {
-      useHomeStore.setState({ activities });
-    }
-  } catch (error) {
-    console.error('[ACTIVITY ERROR]', error);
-  } finally {
-    refreshing = false;
-  }
+function mapDevices(s:Status):Device[]{
+ const sim=s.mode==='simulation';
+ return INITIAL_DEVICES.map(d=>{
+  const id=rawId(d.id),v=s.outputs?.[id],virtual=!!d.virtual;
+  const softwareAlarm=d.id==='alarm-1'&&!sim;
+  const isOn=softwareAlarm?s.config.securityEnabled!==false&&!!(s.sensors?.gasDetected||s.sensors?.motion||s.sensors?.vibration):v===true;
+  return {...d,isOn,virtual,online:sim||(!virtual&&s.online&&typeof v==='boolean'),pending:!!s.pending?.[id],mode:s.modes[id]==='auto'?'automatic':'manual',lastUpdated:s.lastSeen||new Date().toISOString()};
+ });
 }
-
-async function loadInitialData() {
-  const currentGeneration = generation;
-
-  try {
-    const [
-      devices,
-      sensors,
-      sensorHistory,
-      settings,
-      activities
-    ] = await Promise.all([
-      deviceAPI.getAll(),
-      sensorAPI.getLatest(),
-      sensorAPI.getHistory(),
-      settingsAPI.getAll(),
-      activityAPI.getAll()
-    ]);
-
-    if (
-      !started ||
-      currentGeneration !== generation
-    ) return;
-
-    useHomeStore.setState(state => ({
-      devices,
-      sensors: sensors ?? state.sensors,
-      sensorHistory,
-      settings,
-      activities
-    }));
-
-    console.log('[BACKEND] Initial data loaded.');
-  } catch (error) {
-    console.error('[BACKEND INIT ERROR]', error);
-  }
+let run=false, timer:ReturnType<typeof setInterval>|null=null,queue:Promise<void>=Promise.resolve();
+let refreshBusy=false,generation=0;
+function apply(s:Status){
+ useHomeStore.setState(state=>({devices:mapDevices(s),sensors:mapSensors(s.sensors,s.source,s.lastSeen||new Date().toISOString()),settings:{...INITIAL_SETTINGS,...state.settings,...s.config,simulationMode:s.mode==='simulation'},connection:{connected:s.online,ipAddress:location.hostname,latency:null,firmwareVersion:s.firmware||'Bekleniyor',lastSeen:s.lastSeen},activities:s.events.map(mapEvent),automations:s.rules||[],scenes:[...SCENES,...(s.scenes||[]).filter(x=>!SCENES.some(y=>y.id===x.id))]}));
 }
-
-function onConnect() {
-  console.log('[SOCKET] Backend connected.');
-
-  void loadInitialData();
+async function refresh(){
+ if(!run||refreshBusy)return;refreshBusy=true;const active=generation;
+ try{
+  const s=await request<Status>('status');
+  if(!run||active!==generation)return;
+  apply(s);
+  const rows=await request<Array<Raw & {ts:string;source:'esp32'|'simulation'}>>('history?limit=300');
+  if(run&&active===generation)useHomeStore.setState({sensorHistory:rows.map(r=>mapSensors(r,r.source,r.ts))});
+ }catch(error){
+  if(run&&active===generation)useHomeStore.setState(st=>({connection:{...st.connection,connected:false},devices:st.devices.map(d=>({...d,online:false})),sensors:mapSensors(null,null,new Date().toISOString())}));
+  console.error('SmartHome API',error);
+ }finally{refreshBusy=false;}
 }
-
-function onDisconnect() {
-  console.warn('[SOCKET] Backend disconnected.');
+function send(path:string,body:unknown){
+ const gen=generation;
+ queue=queue.then(async()=>{
+  if(!run||gen!==generation)return;
+  const s=await request<Status>(path,body);
+  if(run&&gen===generation)apply(s);
+ }).catch(e=>{
+  useHomeStore.setState(st=>({activities:[{id:String(Date.now()),title:'İşlem gerçekleştirilemedi',description:String(e.message||e),severity:'warning',timestamp:new Date().toISOString()},...st.activities].slice(0,200) as ActivityEvent[]}));
+  window.alert(String(e.message||e));
+ });
 }
-
-function onConnectError(error: Error) {
-  console.error('[SOCKET ERROR]', error.message);
+function canControl(id:string){const d=useHomeStore.getState().devices.find(d=>d.id===id);return !!d?.online&&!d.pending;}
+function control(id:string,data: {on?:boolean;mode?:'auto'|'manual'}){
+ if(!canControl(id))return;
+ send('control',{id:rawId(id),...data});
 }
-
-function onSensorUpdate(sensor: SensorData | null) {
-  receiveSensor(sensor);
-
-  void refreshActivities();
+export function startBackend(){
+ if(run)return;run=true;generation++;
+ useHomeStore.setState({
+ toggleDevice:id=>{const d=useHomeStore.getState().devices.find(x=>x.id===id);if(d)control(id,{on:!d.isOn});},
+ setDeviceState:(id,isOn)=>control(id,{on:isOn}),
+ setDeviceMode:(id,mode:OperatingMode)=>control(id,{mode:mode==='automatic'?'auto':'manual'}),
+ setAllLights:isOn=>useHomeStore.getState().devices.filter(d=>d.type==='light'&&d.online).forEach(d=>control(d.id,{on:isOn})),
+ updateSensors:data=>{
+  if(!useHomeStore.getState().settings.simulationMode)return;
+  const values:Record<string,unknown>={};
+  for(const [k,v] of Object.entries(data)){values[k==='lightLevel'?'salonLight':k==='motionDetected'?'motion':k]=v;if(k==='lightLevel')values.gardenLight=v;}
+  send('simulate',{values});
+ },
+ updateSettings:settings=>{
+  const {simulationMode,...config}=settings;
+  if(simulationMode!==undefined)send('mode',{mode:simulationMode?'simulation':'real'});
+  if(Object.keys(config).length)send('config',config);
+  useHomeStore.setState(st=>({settings:{...st.settings,...config}}));
+ },
+ activateScene:id=>{
+  const scene=useHomeStore.getState().scenes.find(x=>x.id===id);
+  scene?.actions.filter(a=>canControl(a.deviceId)).forEach(a=>control(a.deviceId,{on:a.isOn}));
+ },
+ addAutomation:rule=>send('rules',{action:'add',rule}),
+ removeAutomation:id=>send('rules',{action:'remove',id}),
+ toggleAutomation:id=>send('rules',{action:'toggle',id}),
+ addScene:scene=>send('scenes',{action:'add',scene}),
+ removeScene:id=>send('scenes',{action:'remove',id}),
+ addActivity:(title,description)=>send('activity',{title,description}),
+ clearActivities:()=>send('activity/clear',{})
+ });
+ void refresh();timer=setInterval(()=>void refresh(),2200);
 }
-
-export function startBackend() {
-  if (started) return;
-
-  started = true;
-  generation++;
-
-  // Mevcut store fonksiyonlarini backend'e bagla.
-  useHomeStore.setState({
-
-    toggleDevice: id => {
-      enqueue(async () => {
-        const current = await deviceAPI.getById(id);
-
-        const device = await deviceAPI.setState(
-          id,
-          !current.isOn
-        );
-
-        replaceDevice(device);
-
-        await refreshActivities();
-      });
-    },
-
-    setDeviceState: (id, isOn) => {
-      enqueue(async () => {
-        const device = await deviceAPI.setState(
-          id,
-          isOn
-        );
-
-        replaceDevice(device);
-
-        await refreshActivities();
-      });
-    },
-
-    setDeviceMode: (id, mode) => {
-      enqueue(async () => {
-        const device = await deviceAPI.setMode(
-          id,
-          mode
-        );
-
-        replaceDevice(device);
-      });
-    },
-
-    setAllLights: isOn => {
-      enqueue(async () => {
-        const devices =
-          await deviceAPI.setAllLights(isOn);
-
-        receiveDevices(devices);
-
-        await refreshActivities();
-      });
-    },
-
-    updateSensors: data => {
-      enqueue(async () => {
-        const payload = {
-          temperature: data.temperature,
-          humidity: data.humidity,
-          lightLevel: data.lightLevel,
-          gasLevel: data.gasLevel,
-          motionDetected: data.motionDetected,
-          gasDetected: data.gasDetected
-        };
-
-        const sensor =
-          await sensorAPI.simulate(payload);
-
-        receiveSensor(sensor);
-
-        receiveDevices(await deviceAPI.getAll());
-
-        await refreshActivities();
-      });
-    },
-
-    activateScene: id => {
-      enqueue(async () => {
-        const scene = useHomeStore
-          .getState()
-          .scenes.find(item => item.id === id);
-
-        if (!scene) return;
-
-        for (const action of scene.actions) {
-          const device = await deviceAPI.setState(
-            action.deviceId,
-            action.isOn
-          );
-
-          replaceDevice(device);
-        }
-
-        await refreshActivities();
-      });
-    }
-  });
-
-  socket.on('connect', onConnect);
-  socket.on('disconnect', onDisconnect);
-  socket.on('connect_error', onConnectError);
-
-  socket.on('devices:update', receiveDevices);
-  socket.on('sensors:update', onSensorUpdate);
-
-  connectSocket();
-
-  void loadInitialData();
-}
-
-export function stopBackend() {
-  if (!started) return;
-
-  started = false;
-  generation++;
-
-  socket.off('connect', onConnect);
-  socket.off('disconnect', onDisconnect);
-  socket.off('connect_error', onConnectError);
-
-  socket.off('devices:update', receiveDevices);
-  socket.off('sensors:update', onSensorUpdate);
-
-  disconnectSocket();
-}
+export function stopBackend(){run=false;generation++;if(timer)clearInterval(timer);timer=null;}

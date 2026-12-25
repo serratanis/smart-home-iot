@@ -1,3 +1,4 @@
+import { uid } from '../utils/format';
 
 import { create } from 'zustand';
 
@@ -229,7 +230,7 @@ removeScene: (id) => {
     severity = 'info'
   ) => {
     const event: ActivityEvent = {
-      id: crypto.randomUUID(),
+      id: uid(),
       title,
       description,
       severity,

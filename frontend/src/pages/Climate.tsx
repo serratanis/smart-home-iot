@@ -1,3 +1,4 @@
+import { numberText } from '../utils/format';
 
 import {
   Thermometer, Droplets, Fan, Zap,
@@ -57,7 +58,7 @@ export default function Climate() {
             <Thermometer />
           </div>
           <small>Ortam Sıcaklığı</small>
-          <h2>{sensors.temperature.toFixed(1)}°C</h2>
+          <h2>{numberText(sensors.temperature,"°C",1)}</h2>
         </div>
 
         <div className="panel module-stat">
@@ -65,7 +66,7 @@ export default function Climate() {
             <Droplets />
           </div>
           <small>Bağıl Nem</small>
-          <h2>%{sensors.humidity}</h2>
+          <h2>{numberText(sensors.humidity,"%")}</h2>
         </div>
 
         <div className="panel module-stat">
@@ -73,7 +74,7 @@ export default function Climate() {
             <Fan />
           </div>
           <small>Havalandırma</small>
-          <h2>{fan?.isOn ? 'Aktif' : 'Kapalı'}</h2>
+          <h2>{!fan?.online?'Bağlı değil':fan.isOn?'Aktif':'Kapalı'}</h2>
         </div>
 
         <div className="panel module-stat">
@@ -85,10 +86,14 @@ export default function Climate() {
         </div>
       </div>
 
+      <div className="module-columns equal">
+        <section className="panel"><h2>Bahçe sıcaklığı (BMP280)</h2><p className="muted">{numberText(sensors.outdoorTemperature,"°C",1)}</p></section>
+        <section className="panel"><h2>Atmosfer basıncı (BMP280)</h2><p className="muted">{numberText(sensors.pressure," hPa",1)}</p></section>
+      </div>
       <div className="module-columns">
         <section className="panel">
           <h2>Canlı Ortam Analizi</h2>
-          <p className="muted">Simüle edilmiş sıcaklık ve nem verileri</p>
+          <p className="muted">{settings.simulationMode ? "Simüle edilmiş sıcaklık ve nem" : "DHT11 gerçek ölçümleri"}</p>
 
           <div className="module-chart">
             <ResponsiveContainer width="100%" height={300}>
@@ -133,11 +138,12 @@ export default function Climate() {
               strokeWidth={1.5}
               className={fan?.isOn ? 'spinning-fan' : ''}
             />
-            <strong>{fan?.isOn ? 'Fan çalışıyor' : 'Fan beklemede'}</strong>
+            <strong>{!fan?.online?'Fan bağlı değil':fan.isOn?'Fan çalışıyor':'Fan beklemede'}</strong>
           </div>
 
           <button
             className="module-button"
+            disabled={!fan?.online || fan.pending}
             onClick={() => {
               setDeviceMode('fan-1', 'manual');
               setDeviceState('fan-1', !fan?.isOn);
@@ -149,6 +155,7 @@ export default function Climate() {
 
           <button
             className="module-button secondary"
+            disabled={!fan?.online || fan.pending}
             onClick={() => {
               setDeviceMode(
                 'fan-1',
@@ -228,13 +235,13 @@ export default function Climate() {
           </div>
 
           <div className="module-field">
-            <label>Sanal sıcaklık: {sensors.temperature.toFixed(1)}°C</label>
+            <label>Sanal sıcaklık: {numberText(sensors.temperature,"°C",1)}</label>
             <input
               type="range"
               min={18}
               max={35}
               step={0.5}
-              value={sensors.temperature}
+              value={Number.isFinite(sensors.temperature)?sensors.temperature:24}
               disabled={!settings.simulationMode}
               onChange={e => simulate(Number(e.target.value))}
             />
