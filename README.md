@@ -1,73 +1,235 @@
-# SmartHome IoT — Maket Kontrol Merkezi v2.1
+<div align="center">
 
-Marmara Üniversitesi mikrodenetleyici projesi · ESP32-WROOM-32 · 1/25 ölçek.
+# 🏠 SmartHome IoT
 
-Bu sürüm **önceki React + TypeScript arayüzünü korur:** aynı koyu/açık tema, sol menü, genel bakış, çizimli kat planı, cihazlar, aydınlatma, iklim, güvenlik, otomasyon, senaryolar, analiz, olaylar ve ayarlar. Kat planı gerçek makete göre yeniden konumlandırıldı; fotoğraf görünümü eklenmiştir. Mevcut Vite ve Recharts kaynakları `frontend/` altındadır. Yeni gerçek donanım köprüsü `backend/model-server.mjs` aynı SQLite yaklaşımıyla çalışır. Eski Express kaynakları korunmuştur ancak yeni sunucu üzerinden kullanılmaz. Eski veritabanı olduğu gibi kalır; geçmiş ve özel ayarlar otomatik taşınmaz, bu sürüm model-v2.sqlite ile başlar. Önceki basit web ekranı da kaynak olarak korunmuştur; normal açılış React panelini derleyip sunar.
+### ESP32 Based Smart Home Automation & Monitoring System
 
-## 1. Mac'te aç
+**Marmara Üniversitesi | Bilgisayar Mühendisliği**  
+Mikrodenetleyiciler Dersi Projesi
 
-Terminal'de proje klasöründeyken:
+![ESP32](https://img.shields.io/badge/ESP32-E7352C?style=for-the-badge&logo=espressif&logoColor=white)
+![Arduino](https://img.shields.io/badge/Arduino-00979D?style=for-the-badge&logo=arduino&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=node.js&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+
+<img src="frontend/public/maket.webp" width="520" alt="SmartHome IoT fiziksel ev maketi">
+
+*1/25 ölçekli fiziksel akıllı ev maketi*
+
+</div>
+
+---
+
+## 🎯 Proje Hakkında
+
+SmartHome IoT, ESP32 mikrodenetleyicisi kullanılarak geliştirilen, fiziksel bir ev maketini modern bir web kontrol platformuyla birleştiren Nesnelerin İnterneti (IoT) projesidir.
+
+Sistem; ortam koşullarının izlenmesi, akıllı aydınlatma, güvenlik, iklim kontrolü ve cihaz otomasyonu için tasarlanmıştır. Kullanıcılar bilgisayar veya mobil cihazlarından sensör verilerini takip edebilir ve desteklenen cihazları kontrol edebilir.
+
+## ✨ Proje Özellikleri
+
+- Canlı sensör verilerinin izlenmesi
+- Wi-Fi üzerinden ESP32 haberleşmesi
+- Etkileşimli kat planı ve gerçek maket görünümü
+- Otomatik ve manuel aydınlatma kontrolü
+- İklim kontrolü ve güvenlik modülleri
+- Kapı, perde ve fan kontrol altyapısı
+- Otomasyon kuralları ve senaryolar
+- Geçmiş verilerin grafiklerle analizi
+- SQLite veri tabanı ve CSV dışa aktarma
+- Gerçek donanım ve simülasyon modları
+- Mobil uyumlu, açık ve koyu temalı arayüz
+
+## 🧩 Sistem Mimarisi
+
+```mermaid
+flowchart LR
+    A[Sensörler] --> B[ESP32]
+    B --> C[Aktüatörler]
+    B <-->|Wi-Fi - HTTP - JSON| D[Node.js REST API]
+    D <--> E[(SQLite)]
+    D <--> F[React Web Platformu]
+    F --> G[Bilgisayar]
+    F --> H[Telefon]
+```
+
+## 🔌 Donanım Bileşenleri
+
+| Bileşen | Görevi |
+|---|---|
+| ESP32-WROOM-32 | Merkezi kontrol ve kablosuz iletişim |
+| DHT11 | Sıcaklık ve nem ölçümü |
+| LDR x3 | Ortam aydınlık seviyesinin ölçülmesi |
+| MQ-2 | Gaz algılama |
+| PIR | Hareket algılama |
+| MPU6050 | İvme ve titreşim algılama |
+| BMP280 | Basınç ve sıcaklık ölçümü |
+| HC-SR04 | Mesafe ölçümü |
+| Dokunmatik sensör | Dokunma algılama |
+| Ses sensörü | Ortam sesinin algılanması |
+| SG90 x2 | Kapı ve perde mekanizmaları |
+| LED | Salon aydınlatması |
+| OLED | Yerel bilgi ekranı |
+| DC fan | Havalandırma |
+| MicroSD | Yerel veri kaydı |
+
+Bağlantı ayrıntıları: [GPIO ve maket pin planı](docs/maket-pin-plani.md)
+
+## 💻 Yazılım Teknolojileri
+
+| Katman | Teknoloji |
+|---|---|
+| Gömülü yazılım | Arduino Framework, C++ |
+| Frontend | React, TypeScript, Vite |
+| Durum yönetimi | Zustand |
+| Grafikler | Recharts |
+| Backend | Node.js, REST API |
+| Veri tabanı | SQLite |
+| Haberleşme | Wi-Fi, HTTP, JSON, I2C, SPI |
+
+## 📱 Kontrol Platformu
+
+| Modül | Açıklama |
+|---|---|
+| Dashboard | Anlık sistem ve sensör durumu |
+| Floor Plan | Etkileşimli ev planı |
+| Devices | Cihaz yönetimi |
+| Lighting | Akıllı aydınlatma |
+| Climate | İklim kontrolü |
+| Security | Güvenlik takibi |
+| Automation | Otomasyon kuralları |
+| Scenes | Akıllı ev senaryoları |
+| Analytics | Veri analizi ve grafikler |
+| Activity | Olay geçmişi |
+| Settings | Sistem yapılandırması |
+
+## 💡 Akıllı Aydınlatma
+
+```mermaid
+flowchart TD
+    A[LDR ölçümü] --> B{Otomatik mod aktif mi?}
+    B -->|Hayır| C[Manuel kontrol]
+    B -->|Evet| D{Ortam ışık seviyesi}
+    D -->|Karanlık| E[Salon LED aç]
+    D -->|Aydınlık| F[Salon LED kapat]
+    D -->|Eşikler arasında| G[Mevcut durumu koru]
+```
+
+## 🚀 Kurulum
+
+### Gereksinimler
+
+- Node.js 22.13+
+- npm
+- Arduino IDE
+- ESP32 kartı
+
+### Uygulamayı Başlatma
 
 ```bash
+git clone --branch feature/smart-home-platform https://github.com/serratanis/smart-home-iot.git
+cd smart-home-iot
 bash baslat.command
 ```
 
-Node.js 22.13+ (tercihen Node 24 LTS) gereklidir. Önceki proje paketleri varsa yeniden yüklenmez. Yoksa ilk açılışta npm ci çalışır. Ardından mevcut React arayüzü derlenir. Açılan sayfa: **http://localhost:4000**.
-Terminal'de yazan erişim kodunu gir. Terminal açık kalmalıdır. Durdurmak için Ctrl+C.
-Port doluysa eski sunucunu durdur veya `PORT=4001 bash baslat.command` çalıştır.
+Tarayıcı üzerinden `http://localhost:4000` adresine erişilir.
 
-## 2. iPhone'da aç
+Terminalde oluşturulan erişim kodu ile giriş yapılır.
 
-Mac ve iPhone aynı güvenilir Wi-Fi ağına bağlansın. Terminal'de yazdırılan **Telefon/ESP32** adresini Safari'de aç ve aynı erişim koduyla giriş yap.
-Örneğin `http://192.168.1.20:4000` (bu yalnızca örnek IP). Safari → Paylaş → Ana Ekrana Ekle ile kısayol oluştur. Yerel HTTP üzerinden çalışır; internete açık bir uygulama veya çevrimdışı PWA değildir ve Mac'teki sunucu çalışmalıdır. Kampüs/yurt Wi-Fi istemci izolasyonu varsa aynı kişisel erişim noktasını veya başka bir güvenilir yerel ağı kullan. Mac güvenlik duvarı gelen Node bağlantısını engelliyorsa yalnızca bu güvenilir yerel ağ için izin ver. İnternete port yönlendirmesi yapma.
+Telefon üzerinden erişim için aynı yerel Wi-Fi ağına bağlanılması yeterlidir. Bilgisayardaki sunucu açık kalmalıdır.
 
-## 3. Uygulamanın kullanımı
+### ESP32 Yapılandırması
 
-- Kat Planı sayfasında eski çizimli görünüm veya gerçek maket fotoğrafı arasında geçiş yap; sekiz bölüme dokun.
-- Cihazlar bölümünde çıkışları, Kat Planı ve Genel Bakış sayfalarında sensörleri gör.
-- Simülasyon açıkken gaz, karanlık, hareket, ses, titreşim ve dokunma senaryoları ile arayüzü dene.
-- Gerçek cihaza geç düğmesiyle ESP32 verisini bekle. Cihaz çevrimdışı olduğunda sahte ölçüm gösterilmez, uzaktan komut kabul edilmez.
-- Analiz: zaman serisi grafiği, SQLite geçmişi ve CSV indirme. Simülasyon ve gerçek veri kaynakları ayrıdır.
-- Olaylar: uyarılar, kontrol komutları ve bağlantı olayları.
-- Ayarlar: sistem durumu, koyu/açık tema, çıkış.
+Arduino IDE üzerinden `firmware/smart_home/smart_home.ino` dosyası açılır.
 
-## 4. ESP32 yazılımını yükle (donanım hazır olunca)
+Gerekli kütüphaneler:
 
-Arduino IDE > Boards Manager > esp32 by Espressif Systems; kart: ESP32 Dev Module.
-Library Manager'dan:
-- DHT sensor library (Adafruit)
+- ArduinoJson
+- ESP32Servo
+- DHT Sensor Library
 - Adafruit Unified Sensor
-- Adafruit BMP280 Library
+- Adafruit BMP280
 - Adafruit MPU6050
 - U8g2
-- ESP32Servo
-- ArduinoJson (7.x)
 
-`firmware/smart_home/secrets.example.h` dosyasını aynı klasörde `secrets.h` adıyla kopyala. Wi-Fi adı/şifresi, Mac'in Terminal'de yazan yerel sunucu adresi ve API_KEY (erişim kodu) alanlarını doldur. `localhost` yazma: ESP32 için Mac'in yerel adresi gerekli. secrets.h Git'e eklenmez.
-Arduino IDE'de **firmware/smart_home/smart_home.ino** dosyasını aç, doğru USB seri portu seç, Verify yap ve yükle.
-Arayüzü gerçek cihaz moduna geçir. Serial Monitor 115200 baud. Modül durumları ve veri akışı görünür.
+`secrets.example.h` dosyasından `secrets.h` oluşturularak yerel ağ bilgileri yapılandırılır.
 
-**İlk yüklemede hareketli çıkışlar config.h içinde kapalıdır.** Devre güç ve voltaj kontrollerinden sonra ilgili çıkışı birer birer ENABLE_FAN / ENABLE_DOOR / ENABLE_CURTAIN / ENABLE_LED olarak true yapıp tekrar yükle. Servo kolları önce çıkarılmış olsun; montaj açılarını test et. Tek salon LED'i bağlanana kadar ENABLE_LED=false kalmalı. Kapı ve perde açık/kapalı bilgisi servo komutudur; bağımsız konum sensörü ile doğrulanmış bir fiziksel konum değildir.
+```cpp
+#define WIFI_SSID "WIFI_ADIN"
+#define WIFI_PASSWORD "WIFI_SIFREN"
+#define SERVER_URL "http://SUNUCU_IP:4000"
+#define API_KEY "ERISIM_KODUN"
+```
 
-## 5. Bağlantılar ve güvenlik
+Kişisel bağlantı bilgileri GitHub'a yüklenmez.
 
-Bağlanan pinlerin güncel tablosu [docs/maket-pin-plani.md](docs/maket-pin-plani.md) dosyasındadır. MCP23017 gerekli değildir; gerçek kapsamda yalnızca bir bağımsız LED kullanılır. Diğer yedi ışık önceki senaryoları korumak için simülasyonda tutulur, gerçek modda çevrimdışı ve kontrol edilemez. Yazılım alarmı fiziksel buzzer olduğunu iddia etmez. Güç vermeden önce:
-- 3.3V ve 5V besleme hatları ayrı, GND ortak. Adaptör polaritesini ve doğru DC jakı doğrula; motorları uygun harici 5V dağıtımı üzerinden besle, ince breadboard raylarının akım kapasitesini aşma.
-- HC-SR04 Echo ve MQ-2 A0 çıkışını ESP32'ye doğrudan bağlama. Önce gerilim bölücü değerlerini doğrula. HC-SR04'ün 1k/2k bölücüsü nominal 3.33 V; güvenli marj için üst kola mevcut 220Ω seri ekleyerek 1.22k/2k yap ve çıkışı ölç. MQ-2 için mevcut 1.22k/2k bölücü var.
-- PIR ve modül pin sırası kesinleşmemişse testten önce doğrulanmalı. Lehimlenmemiş I²C pinleri güvenilir çalışmayabilir; kısa devre ve temas kontrolü yap.
-- GPIO2, GPIO5, GPIO15 açılış davranışını etkileyebilir; USB yükleme başarısızsa kartı enerjisiz bırakıp bağlı çevre birimlerini ayırarak dene. GPIO12'yi kullanmadık.
-- MQ-2 ısı üreten eğitim modülüdür; yanıcı maket materyaline temas ettirme. Gaz yüzde göstergesi ADC ölçeği, ppm değildir. Eşik ve ön ısıtma/kalibrasyon donanım üzerinde doğrulanmalıdır; gerçek gaz güvenlik sistemi değildir. Fanı gerçek gazla test etme; uygulamanın simülasyon senaryosunu kullan.
+## 📡 REST API
 
-ESP32 yerel otomasyonları ağ kesildiğinde sürdürür; uzak manuel komutlar bağlantı zaman aşımında sıfırlanır/kapatılır. SD logları JSONL biçimindedir; bilgisayardaki SQLite kayıtları ayrı tutulur.
+| Metot | Endpoint | Açıklama |
+|---|---|---|
+| GET | /api/status | Anlık sistem durumu |
+| POST | /api/telemetry | ESP32 sensör verileri |
+| POST | /api/control | Cihaz kontrolü |
+| GET | /api/history | Geçmiş ölçümler |
+| POST | /api/mode | Çalışma modu |
+| POST | /api/config | Sistem ayarları |
 
-## 6. Yazılım testleri
+## 🧪 Test ve Doğrulama
 
 ```bash
 npm test
+npm run build
 ```
 
-Node API entegrasyon testi: yetkilendirme, simülasyon, gaz uyarısında fan koruması, gerçek mod çevrimdışı komut engeli, ESP32 telemetri ve komut onayı, geçmiş ayrımı.
-Arduino firmware gerçek karta henüz yüklenmedi/derlenmedi; ekran tipi ve sensör kartları ile fiziksel test gerekli. Bu ortamda npm paket deposu ve tarayıcı yürütücüsü kullanılamadığı için React build ve telefon üzerindeki canlı tarayıcı testi burada tamamlanamadı; baslat.command Mac üzerinde build çalıştırarak doğrular.
+- ESP32 firmware derleme ve yükleme: doğrulandı
+- Wi-Fi bağlantısı ve canlı telemetri: doğrulandı
+- Sıcaklık ve nem ölçümü: doğrulandı
+- LDR ölçümleri: doğrulandı
+- Dokunmatik sensör: doğrulandı
+- Salon LED kontrolü: doğrulandı
+- React uygulamasının derlenmesi: doğrulandı
 
-### React paneli geliştirme
-Sunucu çalışırken ayrı Terminal ile `cd frontend && npm run dev`; Vite /api isteklerini yerel sunucuya aktarır. Normal kullanımda tek başlatma komutu yeterli.
+Diğer donanım bileşenlerinin bağlantı, kalibrasyon ve mekanik testleri geliştirme kapsamındadır. MQ-2 verisi deneysel ADC ölçeğindedir; sertifikalı gaz alarmı ölçümü değildir.
+
+## 📂 Proje Yapısı
+
+```text
+smart-home-iot/
+├── firmware/
+│   └── smart_home/
+├── frontend/
+│   ├── public/
+│   └── src/
+├── backend/
+│   └── model-server.mjs
+├── docs/
+├── tests/
+├── web/
+├── baslat.command
+├── CHANGELOG.md
+└── README.md
+```
+
+## 🔭 Gelecek Geliştirmeler
+
+- Enerji tüketimi analizi
+- Gelişmiş otomasyon senaryoları
+- Kalan donanım bileşenlerinin kalibrasyonu
+- Uzun süreli sensör veri analizi
+- Gelişmiş bildirim sistemi
+
+---
+
+<div align="center">
+
+### SmartHome IoT
+
+**From a physical model to a connected smart home.**
+
+Marmara Üniversitesi — Bilgisayar Mühendisliği
+
+[Serra Tanış](https://github.com/serratanis)
+
+</div>
